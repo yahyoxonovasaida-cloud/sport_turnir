@@ -40,6 +40,6 @@ function sync(box) {
 // Bir marta chaqiriladi: barcha .phone-ui bloklari uchun (keyin chizilganlari ham)
 export function initPhones() {
   document.addEventListener('input', (e) => { const b = e.target.closest?.('.phone-ui'); if (b) sync(b); });
-  document.addEventListener('change', (e) => { const b = e.target.closest?.('.phone-ui'); if (b) { b.querySelector('.phone-nat').value = ''; sync(b); } });
+  document.addEventListener('change', (e) => { if (!e.target.classList?.contains('phone-cc')) return; const b = e.target.closest('.phone-ui'); if (b) { b.querySelector('.phone-nat').value = ''; sync(b); } });
   new MutationObserver(() => document.querySelectorAll('.phone-ui:not([data-ready])').forEach((b) => { b.dataset.ready = '1'; sync(b); })).observe(document.body, { childList: true, subtree: true });
 }
