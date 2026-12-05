@@ -1,4 +1,5 @@
 // Barcha rollar uchun umumiy sahifalar: bildirishnomalar, xabarlar, sozlamalar
+import { phoneField } from '../phone.js';
 import { $, $$, esc, icon, state, toast, modal, confirmBox, fmtDateTime, ago, empty, spinner, fullName, initials, badge, debounce } from '../core.js';
 import { t, tr, getLang, setLang, supported } from '../i18n.js';
 import { get, post, patch, del } from '../api.js';
@@ -98,7 +99,7 @@ const SETTING_VIEWS = {
     const u = state.user; const s = u.settings || {};
     box.innerHTML = `<form class="card" id="pf" style="max-width:760px"><div class="flex" style="margin-bottom:1rem"><span class="avatar lg">${u.avatar_url ? `<img src="${esc(u.avatar_url)}" alt="">` : initials(u)}</span><div><b style="font-size:1.1rem">${esc(fullName(u))}</b><div class="muted small">${esc(u.email)} ${u.email_verified ? `<span class="badge b-green">${t('set.verified')}</span>` : ''}</div><span class="badge b-navy">${t('role.' + u.role)}</span></div></div>
       <div class="row"><div class="field"><label>${t('auth.first_name')}</label><input class="input" name="first_name" value="${esc(u.first_name)}" required minlength="2"></div><div class="field"><label>${t('auth.last_name')}</label><input class="input" name="last_name" value="${esc(u.last_name)}" required minlength="2"></div></div>
-      <div class="row"><div class="field"><label>${t('auth.phone')}</label><input class="input" name="phone" type="tel" value="${esc(u.phone || '')}" required></div><div class="field"><label>${t('profile.region')}</label><select name="region"><option value="">—</option>${REGIONS.map((r) => `<option ${u.region === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div></div>
+      <div class="row"><div class="field"><label>${t('auth.phone')}</label>${phoneField(u.phone || '')}</div><div class="field"><label>${t('profile.region')}</label><select name="region"><option value="">—</option>${REGIONS.map((r) => `<option ${u.region === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div></div>
       <div class="row"><div class="field"><label>${t('profile.birth_date')}</label><input class="input" type="date" name="birth_date" value="${esc(u.birth_date || '')}" max="${new Date().toISOString().slice(0, 10)}"></div><div class="field"><label>${t('profile.gender')}</label><select name="gender"><option value="">—</option><option value="male" ${u.gender === 'male' ? 'selected' : ''}>${t('gender.male')}</option><option value="female" ${u.gender === 'female' ? 'selected' : ''}>${t('gender.female')}</option></select></div></div>
       <div class="field"><label>${t('profile.avatar_url')}</label><input class="input" type="url" name="avatar_url" value="${esc(u.avatar_url || '')}" placeholder="https://"></div>
       <div class="field"><label>${t('profile.bio')}</label><textarea name="bio" maxlength="500">${esc(u.bio || '')}</textarea></div>

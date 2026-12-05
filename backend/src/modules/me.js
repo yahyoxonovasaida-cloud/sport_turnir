@@ -1,7 +1,7 @@
 import { route, bad, forbidden, notFound, conflict, setCookie } from '../lib/http.js';
 import { db } from '../db/index.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
-import { str, oneOf, passwordIssue, publicUser, pick, limit, isUuid } from '../lib/util.js';
+import { str, oneOf, passwordIssue, publicUser, pick, limit, isUuid, normalizePhone } from '../lib/util.js';
 import { authn, audit, notify, isStaff, COOKIE } from './common.js';
 
 const LANGS = ['uz', 'ru', 'en'];
@@ -11,7 +11,7 @@ route('PATCH', '/me', authn, async (ctx) => {
   const b = ctx.body, patch = {};
   if (b.first_name !== undefined) patch.first_name = str(b.first_name, { min: 2, max: 60, field: 'first_name' });
   if (b.last_name !== undefined) patch.last_name = str(b.last_name, { min: 2, max: 60, field: 'last_name' });
-  if (b.phone !== undefined) patch.phone = str(b.phone, { min: 7, max: 20, field: 'phone' }).replace(/[^\d+]/g, '');
+  if (b.phone !== undefined) patch.phone = normalizePhone(b.phone) || (() => { throw bad('invalid_phone'); })();
   if (b.region !== undefined) patch.region = str(b.region, { max: 80 });
   if (b.bio !== undefined) patch.bio = str(b.bio, { max: 500 });
   if (b.lang !== undefined) patch.lang = oneOf(b.lang, LANGS, 'lang');

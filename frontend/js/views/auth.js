@@ -1,3 +1,4 @@
+import { phoneField } from '../phone.js';
 import { $, $$, esc, icon, logo, state, toast, LOGO_SVG } from '../core.js';
 import { t, getLang } from '../i18n.js';
 import { get, post, ApiError } from '../api.js';
@@ -151,7 +152,7 @@ const roleAndFields = (p = {}) => `<div class="role-pick" role="radiogroup" aria
     ${[['participant', '🏃'], ['organizer', '🏆'], ['referee', '🏁']].map(([r, ic], i) => `<label><input type="radio" name="role" value="${r}" ${i === 0 ? 'checked' : ''}><span><i>${ic}</i>${t('role.' + r)}</span></label>`).join('')}</div>
   <div class="row"><div class="field"><label for="first_name">${t('auth.first_name')}</label><input class="input" id="first_name" name="first_name" value="${esc(p.first_name || '')}" autocomplete="given-name" required minlength="2"></div>
   <div class="field"><label for="last_name">${t('auth.last_name')}</label><input class="input" id="last_name" name="last_name" value="${esc(p.last_name || '')}" autocomplete="family-name" required minlength="2"></div></div>
-  <div class="field"><label for="phone">${t('auth.phone')}</label><input class="input" id="phone" name="phone" type="tel" inputmode="tel" placeholder="+998 90 123 45 67" autocomplete="tel" required></div>`;
+  <div class="field"><label for="phone">${t('auth.phone')}</label>${phoneField('')}</div>`;
 
 // ---------- Ro'yxatdan o'tish ----------
 export function registerView() {

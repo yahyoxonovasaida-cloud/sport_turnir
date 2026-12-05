@@ -53,3 +53,21 @@ export function publicUser(u) {
 }
 
 export const isUuid = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s));
+
+// Telefon raqami: faqat xalqaro format (+kod + milliy raqam). Davlat kodiga qarab uzunlik tekshiriladi.
+export const PHONE_COUNTRIES = [
+  { code: '998', len: 9 },  // O'zbekiston
+  { code: '7', len: 10 },   // Rossiya / Qozog'iston
+  { code: '992', len: 9 },  // Tojikiston
+  { code: '996', len: 9 },  // Qirg'iziston
+  { code: '993', len: 8 },  // Turkmaniston
+  { code: '994', len: 9 },  // Ozarbayjon
+  { code: '90', len: 10 },  // Turkiya
+  { code: '1', len: 10 },   // AQSH / Kanada
+];
+export function normalizePhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  const c = [...PHONE_COUNTRIES].sort((a, b) => b.code.length - a.code.length).find((x) => digits.startsWith(x.code));
+  if (!c || digits.length !== c.code.length + c.len) return null;
+  return '+' + digits;
+}

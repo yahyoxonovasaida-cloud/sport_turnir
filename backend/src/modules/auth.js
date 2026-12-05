@@ -2,7 +2,7 @@ import { route, bad, forbidden, unauthorized, conflict, setCookie, HttpError } f
 import { db } from '../db/index.js';
 import { config } from '../config.js';
 import { hashPassword, verifyPassword, hmac, randomOtp, signJwt, safeEqual } from '../lib/crypto.js';
-import { EMAIL_RE, normEmail, str, oneOf, passwordIssue, publicUser, limit } from '../lib/util.js';
+import { EMAIL_RE, normEmail, str, oneOf, passwordIssue, publicUser, limit, normalizePhone } from '../lib/util.js';
 import { sendMail, otpEmail } from '../lib/mailer.js';
 import { verifyGoogleIdToken } from '../lib/google.js';
 import { authn, optionalAuth, COOKIE, SELF_REGISTER_ROLES, audit, notify } from './common.js';
@@ -73,7 +73,7 @@ function parseRegistration(b) {
     email,
     first_name: str(b.first_name, { min: 2, max: 60, field: 'first_name' }),
     last_name: str(b.last_name, { min: 2, max: 60, field: 'last_name' }),
-    phone: str(b.phone, { min: 7, max: 20, field: 'phone' }).replace(/[^\d+]/g, ''),
+    phone: normalizePhone(b.phone) || (() => { throw bad('invalid_phone'); })(),
     role: oneOf(b.role || 'participant', SELF_REGISTER_ROLES, 'role'),
     lang: LANGS.includes(b.lang) ? b.lang : 'uz',
   };
@@ -197,7 +197,7 @@ route('POST', '/auth/google/complete', limit('google', 30, 600000), async (ctx) 
     email: g.email, google_sub: g.sub, password_hash: null,
     first_name: str(ctx.body.first_name || g.first_name, { min: 2, max: 60, field: 'first_name' }),
     last_name: str(ctx.body.last_name || g.last_name, { min: 2, max: 60, field: 'last_name' }),
-    phone: str(ctx.body.phone, { min: 7, max: 20, field: 'phone' }).replace(/[^\d+]/g, ''),
+    phone: normalizePhone(ctx.body.phone) || (() => { throw bad('invalid_phone'); })(),
     role: oneOf(ctx.body.role || 'participant', SELF_REGISTER_ROLES, 'role'),
     status: 'active', email_verified: true, lang, avatar_url: g.picture, settings: { consent_at: new Date().toISOString() },
   });

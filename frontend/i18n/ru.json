@@ -748,6 +748,7 @@
  "pay.mark_paid": "Отметить как оплачено",
  "pay.reason": "Причина / комментарий (например, оплачено наличными)",
  "pay.refund": "Вернуть",
+ "phone.incomplete": "Введите номер полностью: {mask}",
  "profile.availability": "Доступность",
  "profile.availability_ph": "Например: сб–вс",
  "profile.avatar_url": "Ссылка на фото (https)",

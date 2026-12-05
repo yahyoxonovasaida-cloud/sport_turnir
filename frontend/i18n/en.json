@@ -748,6 +748,7 @@
  "pay.mark_paid": "Mark as paid",
  "pay.reason": "Reason / note (e.g. paid in cash)",
  "pay.refund": "Refund",
+ "phone.incomplete": "Enter the full number: {mask}",
  "profile.availability": "Availability",
  "profile.availability_ph": "e.g. Sat–Sun",
  "profile.avatar_url": "Photo link (https)",

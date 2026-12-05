@@ -748,6 +748,7 @@
  "pay.mark_paid": "To'langan deb belgilash",
  "pay.reason": "Sabab / izoh (masalan, naqd to'landi)",
  "pay.refund": "Qaytarish",
+ "phone.incomplete": "Raqamni to'liq kiriting: {mask}",
  "profile.availability": "Bo'sh vaqtlar",
  "profile.availability_ph": "Masalan: shanba-yakshanba",
  "profile.avatar_url": "Rasm havolasi (https)",

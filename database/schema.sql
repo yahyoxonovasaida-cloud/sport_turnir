@@ -346,3 +346,12 @@ alter table applications drop constraint if exists applications_status_check;
 alter table applications add constraint applications_status_check check (status in ('pending','approved','rejected','cancelled','waitlist','withdrawn','disqualified'));
 alter table matches drop constraint if exists matches_stage_check;
 alter table matches add constraint matches_stage_check check (stage in ('league','group','knockout','double','swiss','heat','event'));
+
+-- Supabase yangi loyihalarida jadvallarga service_role huquqi avtomatik berilmaydi: backend (service_role) ishlashi uchun kerak.
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant all on all functions in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+notify pgrst, 'reload schema';
