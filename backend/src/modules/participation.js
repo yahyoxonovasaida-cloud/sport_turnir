@@ -1,0 +1,273 @@
+import { route, bad, forbidden, notFound, conflict } from '../lib/http.js';
+import { db } from '../db/index.js';
+import { randomCode } from '../lib/crypto.js';
+import { str, isUuid, limit, normEmail } from '../lib/util.js';
+import { computeStandings } from '../lib/tournament.js';
+import { classOfWeight } from '../lib/engines.js';
+import { authn, requireRole, audit, notify, getSports, loadCompetition, rulesFor, recipientsOfApplication, isVisibleTo, publicCompetition } from './common.js';
+
+const ageOn = (birth, ref = new Date()) => { const b = new Date(birth); let a = ref.getFullYear() - b.getFullYear(); const m = ref.getMonth() - b.getMonth(); if (m < 0 || (m === 0 && ref.getDate() < b.getDate())) a--; return a; };
+
+// ---------- Ariza topshirish ----------
+route('POST', '/competitions/:id/apply', authn, requireRole('participant'), limit('apply', 30, 3600000), async (ctx) => {
+  const c = await loadCompetition(ctx.params.id);
+  if (!isVisibleTo(c, ctx.user, ctx.body.code)) throw notFound('competition_not_found');
+  if (c.status !== 'registration_open') throw conflict('registration_closed');
+  if (c.reg_deadline && new Date(c.reg_deadline) < new Date()) throw conflict('registration_deadline_passed');
+  if (c.visibility === 'invite' && ctx.body.code !== c.invite_code && c.organizer_id !== ctx.user.id) throw forbidden('invite_required');
+  const cat = c.category || {};
+  const entry = cat.entry || 'team';
+  if (cat.age_min || cat.age_max) {
+    if (!ctx.user.birth_date) throw bad('birth_date_required');
+    const age = ageOn(ctx.user.birth_date, c.start_date ? new Date(c.start_date) : new Date());
+    if ((cat.age_min && age < cat.age_min) || (cat.age_max && age > cat.age_max)) throw bad('age_not_allowed', { age });
+  }
+  if (cat.gender && cat.gender !== 'any') {
+    if (!ctx.user.gender) throw bad('gender_required');
+    if (ctx.user.gender !== cat.gender) throw bad('gender_not_allowed');
+  }
+  let team = null, name;
+  if (entry === 'team') {
+    if (!isUuid(ctx.body.team_id)) throw bad('team_required');
+    team = await db.one('teams', { id: ctx.body.team_id });
+    if (!team) throw notFound('team_not_found');
+    const mem = await db.one('team_members', { team_id: team.id, user_id: ctx.user.id });
+    if (!mem || mem.role !== 'captain' || mem.status !== 'active') throw forbidden('captain_only');
+    if (team.sport_id && c.sport_id && team.sport_id !== c.sport_id) throw bad('team_sport_mismatch');
+    const size = await db.count('team_members', { team_id: team.id, status: 'active' });
+    if (size < c.team_size_min) throw bad('team_too_small', { have: size, need: c.team_size_min });
+    if (size > c.team_size_max) throw bad('team_too_large', { have: size, max: c.team_size_max });
+    name = team.name;
+  } else {
+    name = `${ctx.user.first_name} ${ctx.user.last_name}`.trim();
+  }
+  // vazn toifasi (kurash, boks, dzyudo...), reyting (shaxmat) yoki start natijasi (yugurish/suzish)
+  const extra = {};
+  const classes = cat.weight_classes || [];
+  if (classes.length) {
+    const wc = String(ctx.body.weight_class || '');
+    if (!classes.some((k) => k.label === wc)) throw bad('weight_class_required');
+    extra.weight_class = wc;
+    if (ctx.body.weight_kg !== undefined && ctx.body.weight_kg !== '') {
+      const kg = Number(ctx.body.weight_kg);
+      if (!Number.isFinite(kg) || kg < 10 || kg > 300) throw bad('invalid_weight');
+      const actual = classOfWeight(kg, classes);
+      if (!actual || actual.label !== wc) throw bad('weight_class_mismatch', { actual: actual?.label || null });
+      extra.weight_kg = kg;
+    }
+  }
+  if (ctx.body.rating !== undefined && ctx.body.rating !== '') { const r = Number(ctx.body.rating); if (!Number.isFinite(r) || r < 0 || r > 4000) throw bad('invalid_rating'); extra.seed_value = r; }
+  if (ctx.body.seed_time) {
+    const mt = String(ctx.body.seed_time).trim().match(/^(?:(\d{1,2}):)?(\d{1,2})(?:[.,](\d{1,3}))?$/);
+    if (!mt) throw bad('invalid_time');
+    extra.seed_value = ((Number(mt[1] || 0) * 60) + Number(mt[2])) * 1000 + Math.round(Number(`0.${mt[3] || 0}`) * 1000);
+  }
+  const active = await db.select('applications', { where: { competition_id: c.id, status: { in: ['pending', 'approved', 'waitlist'] } } });
+  if (active.some((a) => a.applicant_id === ctx.user.id || (team && a.team_id === team.id))) throw conflict('already_applied');
+  const approved = active.filter((a) => a.status === 'approved').length;
+  const fee = Number(c.fee) > 0;
+  let app;
+  try {
+    app = await db.insert('applications', {
+      competition_id: c.id, applicant_id: ctx.user.id, team_id: team?.id || null, entrant_name: name,
+      status: approved >= c.max_entrants ? 'waitlist' : 'pending', note: str(ctx.body.note, { max: 500 }),
+      payment_status: fee ? 'PENDING' : 'NONE', roster: [], ...extra,
+    });
+  } catch (e) { if (e.code === 'DUPLICATE') throw conflict('already_applied'); throw e; }
+  if (fee) await db.insert('payments', { application_id: app.id, competition_id: c.id, user_id: ctx.user.id, amount: c.fee, currency: c.currency, status: 'PENDING', provider: 'manual' });
+  await audit(ctx, 'application.create', 'application', app.id, { after: { competition_id: c.id } });
+  await notify(c.organizer_id, 'application.new', { competition_id: c.id, title: c.title, name }, {});
+  return { application: app, payment: fee ? { required: true, amount: c.fee, currency: c.currency, provider_connected: false } : { required: false } };
+});
+
+route('POST', '/applications/:id/cancel', authn, async (ctx) => {
+  const a = isUuid(ctx.params.id) && await db.one('applications', { id: ctx.params.id });
+  if (!a || a.applicant_id !== ctx.user.id) throw notFound();
+  const c = await loadCompetition(a.competition_id);
+  if (!['published', 'registration_open', 'registration_closed'].includes(c.status)) throw conflict('cancel_not_allowed');
+  if (c.reg_deadline && new Date(c.reg_deadline) < new Date() && a.status === 'approved') throw conflict('cancel_not_allowed');
+  if (['cancelled', 'rejected'].includes(a.status)) throw conflict('already_final');
+  const patch = { status: 'cancelled' };
+  if (a.payment_status === 'PENDING') patch.payment_status = 'CANCELLED';
+  const [u] = await db.update('applications', { id: a.id }, patch);
+  if (a.payment_status === 'PENDING') await db.update('payments', { application_id: a.id }, { status: 'CANCELLED' });
+  await audit(ctx, 'application.cancel', 'application', a.id, { before: { status: a.status } });
+  await notify(c.organizer_id, 'application.cancelled', { competition_id: c.id, title: c.title, name: a.entrant_name });
+  return { application: u, refund_note: a.payment_status === 'PAID' ? 'contact_organizer' : null };
+});
+
+route('GET', '/me/applications', authn, async (ctx) => {
+  const teams = await db.select('team_members', { where: { user_id: ctx.user.id, status: 'active' } });
+  const mine = await db.select('applications', { where: { applicant_id: ctx.user.id }, order: ['created_at', 'desc'], limit: 200 });
+  const viaTeam = teams.length ? await db.select('applications', { where: { team_id: { in: teams.map((t) => t.team_id) } } }) : [];
+  const all = [...mine, ...viaTeam.filter((a) => !mine.some((m) => m.id === a.id))];
+  const comps = all.length ? await db.select('competitions', { where: { id: { in: [...new Set(all.map((a) => a.competition_id))] } } }) : [];
+  const sports = await getSports();
+  return { items: all.map((a) => ({ ...a, competition: (() => { const c = comps.find((x) => x.id === a.competition_id); return c ? publicCompetition(c, sports) : null; })() })) };
+});
+
+// ---------- Jamoalar ----------
+async function teamWithMembers(team) {
+  const members = await db.select('team_members', { where: { team_id: team.id } });
+  const users = members.length ? await db.select('users', { where: { id: { in: members.map((m) => m.user_id) } } }) : [];
+  return { ...team, members: members.map((m) => { const u = users.find((x) => x.id === m.user_id); return { id: m.id, user_id: m.user_id, role: m.role, status: m.status, name: u ? `${u.first_name} ${u.last_name}` : '—' }; }) };
+}
+
+route('POST', '/teams', authn, requireRole('participant'), async (ctx) => {
+  const name = str(ctx.body.name, { min: 2, max: 60, field: 'name' });
+  const t = await db.insert('teams', { name, owner_id: ctx.user.id, sport_id: isUuid(ctx.body.sport_id) ? ctx.body.sport_id : null, region: str(ctx.body.region, { max: 80 }) || null, invite_code: randomCode(8) });
+  await db.insert('team_members', { team_id: t.id, user_id: ctx.user.id, role: 'captain', status: 'active' });
+  await audit(ctx, 'team.create', 'team', t.id, { after: { name } });
+  return { team: await teamWithMembers(t) };
+});
+
+route('GET', '/me/teams', authn, async (ctx) => {
+  const mem = await db.select('team_members', { where: { user_id: ctx.user.id } });
+  const teams = mem.length ? await db.select('teams', { where: { id: { in: mem.map((m) => m.team_id) } } }) : [];
+  const out = [];
+  for (const t of teams) { const full = await teamWithMembers(t); const m = mem.find((x) => x.team_id === t.id); out.push({ ...full, my_role: m.role, my_status: m.status, invite_code: m.role === 'captain' ? t.invite_code : undefined }); }
+  return { items: out };
+});
+
+route('GET', '/teams', async () => {
+  const teams = await db.select('teams', { order: ['created_at', 'desc'], limit: 100 });
+  const sports = await getSports();
+  const counts = new Map();
+  const members = teams.length ? await db.select('team_members', { where: { team_id: { in: teams.map((t) => t.id) }, status: 'active' } }) : [];
+  for (const m of members) counts.set(m.team_id, (counts.get(m.team_id) || 0) + 1);
+  return { items: teams.map((t) => ({ id: t.id, name: t.name, region: t.region, sport: sports.find((s) => s.id === t.sport_id)?.code || null, members: counts.get(t.id) || 0 })) };
+});
+
+route('GET', '/teams/:id', authn, async (ctx) => {
+  const t = isUuid(ctx.params.id) && await db.one('teams', { id: ctx.params.id });
+  if (!t) throw notFound();
+  const mem = await db.one('team_members', { team_id: t.id, user_id: ctx.user.id });
+  if (!mem && !['superadmin', 'moderator', 'organizer'].includes(ctx.user.role)) throw forbidden();
+  const full = await teamWithMembers(t);
+  return { team: { ...full, invite_code: mem?.role === 'captain' ? t.invite_code : undefined } };
+});
+
+route('POST', '/teams/join', authn, requireRole('participant'), limit('join', 20, 3600000), async (ctx) => {
+  const code = str(ctx.body.invite_code, { min: 4, max: 20, field: 'invite_code' }).toUpperCase();
+  const t = await db.one('teams', { invite_code: code });
+  if (!t) throw notFound('invalid_invite_code');
+  try { await db.insert('team_members', { team_id: t.id, user_id: ctx.user.id, role: 'member', status: 'active' }); }
+  catch (e) { if (e.code === 'DUPLICATE') throw conflict('already_member'); throw e; }
+  await notify(t.owner_id, 'team.joined', { team: t.name, name: `${ctx.user.first_name} ${ctx.user.last_name}` });
+  return { team: await teamWithMembers(t) };
+});
+
+async function captainOf(ctx, teamId) {
+  const t = isUuid(teamId) && await db.one('teams', { id: teamId });
+  if (!t) throw notFound();
+  const m = await db.one('team_members', { team_id: t.id, user_id: ctx.user.id });
+  if ((!m || m.role !== 'captain') && ctx.user.role !== 'superadmin') throw forbidden('captain_only');
+  return t;
+}
+
+route('POST', '/teams/:id/members', authn, async (ctx) => {
+  const t = await captainOf(ctx, ctx.params.id);
+  const u = await db.one('users', { email: normEmail(ctx.body.email) });
+  if (!u || u.status !== 'active') throw notFound('user_not_found');
+  try { await db.insert('team_members', { team_id: t.id, user_id: u.id, role: ctx.body.role === 'reserve' ? 'reserve' : 'member', status: 'pending' }); }
+  catch (e) { if (e.code === 'DUPLICATE') throw conflict('already_member'); throw e; }
+  await notify(u.id, 'team.invite', { team_id: t.id, team: t.name });
+  return { team: await teamWithMembers(t) };
+});
+
+route('POST', '/teams/:id/respond', authn, async (ctx) => {
+  const t = isUuid(ctx.params.id) && await db.one('teams', { id: ctx.params.id });
+  const m = t && await db.one('team_members', { team_id: t.id, user_id: ctx.user.id, status: 'pending' });
+  if (!m) throw notFound();
+  if (ctx.body.accept) await db.update('team_members', { id: m.id }, { status: 'active' });
+  else await db.remove('team_members', { id: m.id });
+  await notify(t.owner_id, ctx.body.accept ? 'team.joined' : 'team.declined', { team: t.name, name: `${ctx.user.first_name} ${ctx.user.last_name}` });
+  return { ok: true };
+});
+
+route('DELETE', '/teams/:id/members/:userId', authn, async (ctx) => {
+  const t = isUuid(ctx.params.id) && await db.one('teams', { id: ctx.params.id });
+  if (!t) throw notFound();
+  const self = ctx.params.userId === ctx.user.id;
+  if (!self) await captainOf(ctx, t.id);
+  const m = await db.one('team_members', { team_id: t.id, user_id: ctx.params.userId });
+  if (!m) throw notFound();
+  if (m.role === 'captain') throw conflict('captain_cannot_leave');
+  await db.remove('team_members', { id: m.id });
+  return { ok: true };
+});
+
+route('POST', '/teams/:id/captain', authn, async (ctx) => {
+  const t = await captainOf(ctx, ctx.params.id);
+  const target = await db.one('team_members', { team_id: t.id, user_id: ctx.body.user_id, status: 'active' });
+  if (!target) throw notFound();
+  await db.update('team_members', { team_id: t.id, role: 'captain' }, { role: 'member' });
+  await db.update('team_members', { id: target.id }, { role: 'captain' });
+  await db.update('teams', { id: t.id }, { owner_id: target.user_id });
+  await audit(ctx, 'team.captain_change', 'team', t.id, { after: { captain: target.user_id } });
+  return { team: await teamWithMembers(await db.one('teams', { id: t.id })) };
+});
+
+route('DELETE', '/teams/:id', authn, async (ctx) => {
+  const t = await captainOf(ctx, ctx.params.id);
+  const active = await db.select('applications', { where: { team_id: t.id, status: { in: ['pending', 'approved'] } } });
+  if (active.length) throw conflict('team_has_active_applications');
+  await db.remove('teams', { id: t.id });
+  return { ok: true };
+});
+
+// ---------- Mening o'yinlarim / dashboard ----------
+async function myEntrantIds(user) {
+  const apps = await db.select('applications', { where: { applicant_id: user.id } });
+  const mem = await db.select('team_members', { where: { user_id: user.id, status: 'active' } });
+  const viaTeam = mem.length ? await db.select('applications', { where: { team_id: { in: mem.map((m) => m.team_id) } } }) : [];
+  return [...new Map([...apps, ...viaTeam].map((a) => [a.id, a])).values()];
+}
+
+route('GET', '/me/matches', authn, async (ctx) => {
+  const apps = (await myEntrantIds(ctx.user)).filter((a) => a.status === 'approved');
+  if (!apps.length) return { items: [] };
+  const ids = apps.map((a) => a.id);
+  const [asA, asB] = await Promise.all([db.select('matches', { where: { a_id: { in: ids } } }), db.select('matches', { where: { b_id: { in: ids } } })]);
+  const ms = [...new Map([...asA, ...asB].map((m) => [m.id, m])).values()].filter((m) => m.published !== false).sort((x, y) => ((x.start_at || '') > (y.start_at || '') ? 1 : -1));
+  const compIds = [...new Set(ms.map((m) => m.competition_id))];
+  const comps = compIds.length ? await db.select('competitions', { where: { id: { in: compIds } } }) : [];
+  const all = compIds.length ? await db.select('applications', { where: { competition_id: { in: compIds } } }) : [];
+  const name = new Map(all.map((a) => [a.id, a.entrant_name]));
+  return { items: ms.map((m) => ({ ...m, referee_id: undefined, a_name: name.get(m.a_id), b_name: name.get(m.b_id), competition: comps.find((c) => c.id === m.competition_id)?.title, mine: ids.includes(m.a_id) ? 'a' : 'b' })) };
+});
+
+route('GET', '/me/stats', authn, async (ctx) => {
+  const apps = (await myEntrantIds(ctx.user)).filter((a) => a.status === 'approved');
+  const ids = new Set(apps.map((a) => a.id));
+  const ms = ids.size ? (await db.select('matches', { where: { competition_id: { in: [...new Set(apps.map((a) => a.competition_id))] }, status: 'completed' } })).filter((m) => m.a_id && m.b_id && m.published !== false) : [];
+  const s = { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 };
+  for (const m of ms) {
+    const side = ids.has(m.a_id) ? 'a' : ids.has(m.b_id) ? 'b' : null; if (!side) continue;
+    const my = Number(side === 'a' ? m.score_a : m.score_b), op = Number(side === 'a' ? m.score_b : m.score_a);
+    s.played++; s.gf += my; s.ga += op;
+    if (my > op) s.won++; else if (my < op) s.lost++; else s.drawn++;
+  }
+  return { stats: s };
+});
+
+route('GET', '/participant/dashboard', authn, async (ctx) => {
+  const apps = await myEntrantIds(ctx.user);
+  const comps = apps.length ? await db.select('competitions', { where: { id: { in: [...new Set(apps.map((a) => a.competition_id))] } } }) : [];
+  const upcoming = await db.select('competitions', { where: { status: 'registration_open', visibility: 'public', moderation: 'ok', deleted_at: null }, order: ['start_date', 'asc'], limit: 5 });
+  const sports = await getSports();
+  const teams = await db.count('team_members', { user_id: ctx.user.id, status: 'active' });
+  const unread = await db.count('notifications', { user_id: ctx.user.id, read: false, archived: false });
+  return {
+    kpis: {
+      active_applications: apps.filter((a) => ['pending', 'approved', 'waitlist'].includes(a.status)).length,
+      approved: apps.filter((a) => a.status === 'approved').length,
+      pending_payments: apps.filter((a) => a.payment_status === 'PENDING' && ['pending', 'approved', 'waitlist'].includes(a.status)).length,
+      teams, unread,
+    },
+    pending_payments: apps.filter((a) => a.payment_status === 'PENDING' && ['pending', 'approved', 'waitlist'].includes(a.status)).map((a) => ({ id: a.id, competition: comps.find((c) => c.id === a.competition_id)?.title, amount: comps.find((c) => c.id === a.competition_id)?.fee, currency: comps.find((c) => c.id === a.competition_id)?.currency })),
+    open: upcoming.map((c) => publicCompetition(c, sports)),
+  };
+});
+
+void computeStandings; void rulesFor; void recipientsOfApplication;
