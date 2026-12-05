@@ -5,9 +5,10 @@ import { t } from './i18n.js';
 const GRADS = ['linear-gradient(135deg,#0b1f3a,#1b4f8f)', 'linear-gradient(135deg,#065f46,#10b981)', 'linear-gradient(135deg,#7c2d12,#f59e0b)', 'linear-gradient(135deg,#4c1d95,#7c3aed)', 'linear-gradient(135deg,#831843,#ec4899)', 'linear-gradient(135deg,#134e4a,#14b8a6)'];
 export const gradFor = (id = '') => GRADS[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % GRADS.length];
 
+export const SPORT_IMG = { football: 'sport-football.jpg', minifootball: 'sport-football.jpg', volleyball: 'sport-volleyball.jpg', wrestling: 'sport-wrestling.jpg', chess: 'sport-chess.jpg' };
 export function compCard(c) {
   const cap = c.max_entrants || 0; const pct = cap ? Math.min(100, Math.round(((c.entrants || 0) / cap) * 100)) : 0;
-  const bg = c.banner_url ? `background-image:linear-gradient(0deg,rgba(0,0,0,.45),transparent),url('${esc(c.banner_url)}')` : `background:${gradFor(c.id)}`;
+  const bg = !c.banner_url && SPORT_IMG[c.sport?.code] ? `background-image:linear-gradient(0deg,rgba(0,0,0,.4),transparent),url('/img/${SPORT_IMG[c.sport.code]}');background-size:cover;background-position:center` : c.banner_url ? `background-image:linear-gradient(0deg,rgba(0,0,0,.45),transparent),url('${esc(c.banner_url)}')` : `background:${gradFor(c.id)}`;
   return `<a class="comp-card" href="/competitions/${c.id}" data-link>
     <div class="banner" style="${bg}"><span class="sport" aria-hidden="true">${esc(c.sport?.icon || '🏅')}</span>${badge(c.status)}</div>
     <div class="body"><h3>${esc(c.title)}</h3>

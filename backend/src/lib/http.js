@@ -140,6 +140,10 @@ export function createServer({ frontendDir }) {
     } catch (err) {
       if (err instanceof HttpError) return send(res, err.status, { error: err.code, ...(err.extra || {}) });
       console.error('[error]', req.method, req.url, err);
+      const m = String(err?.message || '');
+      if (/42501|permission denied/i.test(m)) return send(res, 500, { error: 'db_permission' });
+      if (/PGRST205|42P01|schema cache|does not exist/i.test(m)) return send(res, 500, { error: 'db_schema' });
+      if (/PGRST301|JWT|401|Invalid API key/i.test(m)) return send(res, 500, { error: 'db_auth' });
       send(res, 500, { error: 'server_error' });
     }
   });

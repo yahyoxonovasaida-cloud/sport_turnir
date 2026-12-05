@@ -26,7 +26,7 @@ async function issueOtp(email, purpose, lang) {
   const out = { resend_in: config.otpResendSec, mail_sent: res.sent };
   if (!res.sent) {
     if (config.allowDevOtp) { out.dev_otp = code; console.warn(`[dev] OTP for ${email}: ${code}`); }
-    else throw new HttpError(503, res.reason === 'not_configured' ? 'mail_not_configured' : 'mail_failed');
+    else throw new HttpError(503, res.reason === 'not_configured' ? 'mail_not_configured' : 'mail_failed', { reason: String(res.reason || '').slice(0, 40) });
   }
   return out;
 }

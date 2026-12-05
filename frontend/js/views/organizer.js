@@ -3,7 +3,7 @@ import { t, tr } from '../i18n.js';
 import { get, post, patch, del } from '../api.js';
 import { navigate } from '../router.js';
 import { mountApp } from '../layout.js';
-import { gradFor, compCard, matchRow, kpi, tableWrap, tr as trow, standingsTable, bracket, championsBlock, rankingTable, swissInfo } from '../components.js';
+import { gradFor, SPORT_IMG, compCard, matchRow, kpi, tableWrap, tr as trow, standingsTable, bracket, championsBlock, rankingTable, swissInfo } from '../components.js';
 import { editMatch } from './chief.js';
 import { openResultModal } from './referee.js';
 import { REGIONS, venuesView } from './public.js';
@@ -30,7 +30,7 @@ export async function myCompetitionsView() {
     const list = d.items.filter(groups[f]);
     v.innerHTML = `<div class="page-head"><h1>${t('nav.my_competitions')}</h1><a class="btn btn-primary" href="/app/competition/new" data-link>${icon('plus', 18)} ${t('nav.new_competition')}</a></div>
     <div class="tabs-row">${Object.keys(groups).map((k) => `<button data-f="${k}" class="${f === k ? 'on' : ''}">${t('ml.' + k)} (${d.items.filter(groups[k]).length})</button>`).join('')}</div>
-    <div class="card" style="padding:0">${list.length ? list.map((c) => `<div class="cc-row"><div class="cc-th" style="background:${gradFor(c.id)}">${esc(c.sport?.icon || '🏆')}</div>
+    <div class="card" style="padding:0">${list.length ? list.map((c) => `<div class="cc-row"><div class="cc-th" style="background:${SPORT_IMG[c.sport?.code] ? `url('/img/${SPORT_IMG[c.sport.code]}') center/cover` : gradFor(c.id)}">${SPORT_IMG[c.sport?.code] ? '' : esc(c.sport?.icon || '🏆')}</div>
       <div><h4><a href="/app/competition/${c.id}" data-link>${esc(c.title)}</a></h4><div class="meta"><span>${esc(sportName(c.sport))}</span><span>${icon('calendar', 13)} ${fmtDate(c.start_date)}</span><span>${icon('users', 13)} ${c.entrants ?? 0}/${c.max_entrants}${c.pending ? ` <span class="badge b-amber">+${c.pending}</span>` : ''}</span></div></div>
       <div class="flex">${badge(c.status)}<a class="btn btn-light btn-sm" href="/app/competition/${c.id}" data-link>${t('comp.manage')}</a></div></div>`).join('') : empty(t('comp.none_mine'), '🏆')}</div>`;
   };

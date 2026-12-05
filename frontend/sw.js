@@ -1,6 +1,6 @@
 // Service worker: statik fayllar keshlanadi, API hech qachon keshlanmaydi (shaxsiy ma'lumotlar xavfsizligi)
 const VERSION = 'st-v1';
-const SHELL = ['/', '/css/app.css', '/js/app.js', '/icons/icon.svg', '/manifest.webmanifest'];
+const SHELL = ['/img/hero-trophy.jpg', '/', '/css/app.css', '/js/app.js', '/icons/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener('activate', (e) => {

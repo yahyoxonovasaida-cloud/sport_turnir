@@ -19,7 +19,21 @@ export async function adminDashboard() {
     <div class="kpis">${kpi({ v: k.users, l: t('adm.users'), ic: 'users', href: '/app/admin/users' })}${kpi({ v: k.participants, l: t('role.participant'), ic: 'user', href: '/app/admin/users?role=participant' })}${kpi({ v: k.organizers, l: t('role.organizer'), ic: 'trophy', href: '/app/admin/users?role=organizer' })}${kpi({ v: k.referees, l: t('role.referee'), ic: 'flag', href: '/app/admin/users?role=referee' })}${kpi({ v: k.competitions, l: t('nav.competitions'), ic: 'trophy', href: '/app/admin/competitions' })}${kpi({ v: k.live_matches, l: t('adm.live'), ic: 'play', color: 'green', href: '/app/admin/competitions' })}${kpi({ v: k.teams, l: t('nav.teams'), ic: 'users', href: '/app/admin/users' })}${kpi({ v: k.paid_transactions, l: t('adm.paid'), ic: 'money', href: '/app/admin/payments' })}${kpi({ v: k.open_reports, l: t('adm.reports'), ic: 'shield', color: k.open_reports ? 'red' : '', href: '/app/moderation' })}</div>
     <p class="muted small" style="margin-top:.6rem">${t('adm.revenue')}: <b>${esc(rev)}</b> <span class="hint">(${t('adm.revenue_note')})</span></p>
     <div class="grid g2" style="margin-top:1rem"><div class="card chart-card"><h3>${t('adm.reg_chart')}</h3>${areaChart(months.map(([m, n]) => ({ label: m.slice(5), value: n })))}</div>
-    <div class="card chart-card"><h3>${t('adm.by_sport')}</h3>${donutChart(sports.map(([c, n]) => { const s = state.sports.find((x) => x.code === c); return { label: `${s?.icon || ''} ${sportName(s) || c}`, value: n }; }))}</div></div>`;
+    <div class="card chart-card"><h3>${t('adm.by_sport')}</h3>${donutChart(sports.map(([c, n]) => { const s = state.sports.find((x) => x.code === c); return { label: `${s?.icon || ''} ${sportName(s) || c}`, value: n }; }))}</div></div>
+    <div class="card" style="margin-top:1rem"><div class="card-title"><div><h3 style="margin:0">${t('demo.title')}</h3><p class="muted small" style="margin:.2rem 0 0">${t('demo.sub')}</p></div><div class="flex"><button class="btn btn-primary btn-sm" id="demo-load">${t('demo.load')}</button><button class="btn btn-light btn-sm" id="demo-clear">${t('demo.clear')}</button></div></div></div>`;
+  $('#demo-load').onclick = async (e) => {
+    if (!(await confirmBox(t('demo.title'), t('demo.confirm')))) return;
+    e.target.disabled = true;
+    try {
+      const r = await post('/admin/demo/load', {});
+      await modal({ title: t('demo.done'), wide: true, body: `<p class="small">${t('demo.note')}</p><div class="table-wrap"><table class="tbl"><thead><tr><th>${t('adm.role')}</th><th>Email</th><th>${t('auth.password')}</th></tr></thead><tbody>${r.credentials.map((c) => `<tr><td>${t('role.' + c.role)}</td><td><code>${esc(c.email)}</code></td><td><code>${esc(c.password)}</code></td></tr>`).join('')}</tbody></table></div>`, actions: [{ label: t('common.close'), cls: 'btn-primary', value: true }] });
+      adminDashboard();
+    } catch { e.target.disabled = false; }
+  };
+  $('#demo-clear').onclick = async () => {
+    if (!(await confirmBox(t('demo.title'), t('demo.clear_confirm'), { danger: true }))) return;
+    try { const r = await post('/admin/demo/clear', {}); toast(t('demo.cleared', { n: r.users })); } catch { /* xato api.js tomonidan ko'rsatiladi */ }
+  };
 }
 
 export async function adminUsersView(ctx) {
