@@ -1107,5 +1107,15 @@
  "auth.by_email": "Email orqali",
  "auth.by_phone": "Telefon orqali",
  "home.f4": "Real reyting",
- "home.sport_count": "sport turi"
+ "home.sport_count": "sport turi",
+ "nav.menu": "Menyu",
+ "nav.new": "Yangi",
+ "ml.all": "Barchasi",
+ "ml.active": "Faol",
+ "ml.draft": "Qoralama",
+ "ml.done": "Yakunlangan",
+ "app.s_apply": "Ariza",
+ "app.s_confirm": "Tasdiq",
+ "app.s_schedule": "Jadval",
+ "app.s_result": "Natija"
 }

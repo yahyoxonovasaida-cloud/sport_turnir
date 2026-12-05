@@ -16,10 +16,9 @@ export async function homeView() {
     <span class="badge b-green" style="background:rgba(16,185,129,.2);color:#6ee7b7">${t('home.badge')}</span>
     <h1 style="margin-top:.8rem">${t('home.title')}</h1><p class="lead">${t('home.sub')}</p>
     <form class="searchbar" id="hs" role="search"><input name="q" placeholder="${esc(t('home.search'))}" aria-label="${esc(t('home.search'))}"><button class="btn btn-primary" type="submit">${icon('search', 18)}<span>${t('common.search')}</span></button></form>
-    <div class="sport-pills" id="pills"></div>
     <div class="flex" style="margin-top:1.4rem"><a class="btn btn-primary" href="/competitions" data-link>${t('home.browse')}</a><a class="btn btn-white" href="${state.user ? '/app' : '/register'}" data-link>${state.user ? t('nav.cabinet') : t('auth.register')}</a><button class="btn btn-ghost" style="color:#fff" id="inst">${icon('download', 18)} ${t('pwa.install')}</button></div></div>
     <div class="hero-art" aria-hidden="true"><div class="pitch"></div><div class="trophy">🏆</div><div class="float f1">⚽ ${t('home.f1')}</div><div class="float f2">📊 ${t('home.f2')}</div><div class="float f3">📱 ${t('home.f3')}</div><div class="float f4">🏅 ${t('home.f4')}</div><div class="chip-stat"><b>${state.sports.length}</b><small>${t('home.sport_count')}</small></div></div></div></section>
-  <div class="wrap"><div class="stats" id="stats"></div></div>
+  <div class="wrap"><div class="stats" id="stats"></div><div class="sports-strip" id="strip"></div></div>
   <section class="section"><div class="wrap"><div class="section-head"><div><h2>${t('home.upcoming')}</h2><p class="muted">${t('home.upcoming_sub')}</p></div><a class="btn btn-light" href="/competitions" data-link>${t('common.all')} ${icon('chev', 16)}</a></div><div class="grid auto" id="up">${spinner()}</div></div></section>
   <section class="section" style="background:#fff"><div class="wrap"><h2>${t('home.sports')}</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))" id="sports"></div></div></section>
   <section class="section"><div class="wrap grid g2"><div><div class="section-head"><h2>${t('home.results')}</h2></div><div class="card" id="res" style="padding:0">${spinner()}</div></div>
@@ -30,11 +29,13 @@ export async function homeView() {
   $('#hs').onsubmit = (e) => { e.preventDefault(); navigate('/competitions?q=' + encodeURIComponent(new FormData(e.target).get('q') || '')); };
   $('#inst').hidden = isStandalone();
   $('#inst').onclick = installFlow;
-  $('#pills').innerHTML = state.sports.filter((s) => s.code !== 'other').map((s) => `<a class="sport-pill" href="/competitions?sport=${s.code}" data-link>${s.icon} ${esc(sportName(s))}</a>`).join('');
+  const pop = ['football', 'basketball', 'volleyball', 'chess', 'wrestling', 'tennis', 'tabletennis', 'swimming'];
+  const strip = [...state.sports].sort((a, b) => (pop.indexOf(a.code) + 100) % 100 - (pop.indexOf(b.code) + 100) % 100).slice(0, 8);
+  $('#strip').innerHTML = strip.map((s) => `<a href="/competitions?sport=${s.code}" data-link><span>${s.icon}</span>${esc(sportName(s))}</a>`).join('') + `<a href="/sports" data-link><span>➜</span>${t('common.all')}</a>`;
   $('#sports').innerHTML = state.sports.map((s) => `<a class="card" href="/competitions?sport=${s.code}" data-link style="text-align:center;text-decoration:none;color:inherit"><div style="font-size:2.2rem">${s.icon}</div><b>${esc(sportName(s))}</b><div class="small muted">${t('sport.' + s.kind)}</div></a>`).join('');
   const [stats, up, res, rank] = await Promise.all([get('/stats', { silent: true }), get('/competitions?size=6&status=registration_open,published,scheduled,in_progress', { silent: true }), get('/results/recent', { silent: true }), get('/rankings', { silent: true })]).catch(() => []);
   if (!stats) return;
-  $('#stats').innerHTML = [['competitions', stats.competitions], ['teams', stats.teams], ['matches', stats.matches], ['users', stats.users]].map(([k, n]) => `<div class="stat"><b>${fmtNum(n)}</b><span>${t('home.stat_' + k)}</span></div>`).join('');
+  $('#stats').innerHTML = [['competitions', stats.competitions, '🏆'], ['teams', stats.teams, '👥'], ['matches', stats.matches, '📅'], ['users', stats.users, '🙋']].map(([k, n, ic]) => `<div class="stat"><span class="ic">${ic}</span><div><b>${fmtNum(n)}</b><span>${t('home.stat_' + k)}</span></div></div>`).join('');
   $('#up').innerHTML = up.items.length ? up.items.map(compCard).join('') : `<div class="empty" style="grid-column:1/-1">${t('home.no_competitions')}</div>`;
   $('#res').innerHTML = res.items.length ? res.items.map((r) => `<a href="/competitions/${r.competition_id}" data-link style="display:flex;gap:.8rem;align-items:center;padding:.8rem 1rem;border-bottom:1px solid #eef2f7;color:inherit;text-decoration:none"><span style="font-size:1.5rem">${esc(r.sport || '🏅')}</span><div class="grow"><b>${esc(r.a)} <span class="badge b-navy">${r.score_a}:${r.score_b}</span> ${esc(r.b)}</b><div class="small muted">${esc(r.competition)}</div></div></a>`).join('') : empty(t('home.no_results'), '⏱️');
   $('#rank').innerHTML = rank.items.length ? `<table class="tbl"><tbody>${rank.items.slice(0, 6).map((r) => `<tr><td class="rank">${r.rank}</td><td><b>${esc(r.name)}</b></td><td class="num">${r.played} ${t('standings.p')}</td><td class="num"><b>${r.points}</b></td></tr>`).join('')}</tbody></table>` : empty(t('home.no_results'), '🏅');

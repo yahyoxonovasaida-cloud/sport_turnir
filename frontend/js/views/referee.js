@@ -82,8 +82,11 @@ export async function refereeDashboard() {
     v.innerHTML = `<div class="page-head"><h1>${t('dash.welcome', { name: esc(state.user.first_name) })}</h1><a class="btn btn-primary" href="/app/referee-matches" data-link>${t('nav.my_matches')}</a></div>
     <div class="kpis">${kpi({ v: k.today, l: t('dash.r_today'), ic: 'calendar', color: 'green', href: '/app/referee-matches' })}${kpi({ v: k.invites, l: t('dash.r_invites'), ic: 'bell', color: 'amber', href: '/app/referee-matches?f=invites' })}${kpi({ v: k.upcoming, l: t('dash.r_upcoming'), ic: 'clock', href: '/app/referee-matches' })}${kpi({ v: k.awaiting, l: t('dash.r_awaiting'), ic: 'list', href: '/app/referee-matches' })}${kpi({ v: k.completed, l: t('dash.r_completed'), ic: 'check', href: '/app/referee-matches' })}</div>
     <h3 style="margin-top:1.5rem">${t('dash.r_invites')}</h3><div class="card" style="padding:0">${d.invites.length ? d.invites.map((m) => matchRow(m, { showComp: true, actions: respondBtns(m) })).join('') : empty(t('match.none'), '✉️')}</div>
-    <h3 style="margin-top:1.5rem">${t('dash.r_today')}</h3><div class="card" style="padding:0">${d.today.length ? d.today.map((m) => matchRow(m, { showComp: true, actions: matchBtns(m) })).join('') : empty(t('match.none'), '🗓️')}</div>
-    <h3 style="margin-top:1.5rem">${t('match.upcoming')}</h3><div class="card" style="padding:0">${d.next.length ? d.next.map((m) => matchRow(m, { showComp: true })).join('') : empty(t('match.none'), '🗓️')}</div>`;
+    <div class="tabs-row" style="margin-top:1.5rem"><button class="on" data-tab="today">${t('dash.r_today')} (${d.today.length})</button><button data-tab="next">${t('match.upcoming')} (${d.next.length})</button></div>
+    <div data-pane="today"><div class="card" style="padding:0">${d.today.length ? d.today.map((m) => matchRow(m, { showComp: true, actions: matchBtns(m) })).join('') : empty(t('match.none'), '🗓️')}</div>
+</div>
+    <div data-pane="next" class="hide"><div class="card" style="padding:0">${d.next.length ? d.next.map((m) => matchRow(m, { showComp: true })).join('') : empty(t('match.none'), '🗓️')}</div></div>`;
+    v.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { v.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b)); v.querySelectorAll('[data-pane]').forEach((x) => x.classList.toggle('hide', x.dataset.pane !== b.dataset.tab)); }));
   };
   draw();
   bindMatchActions(v, [...d.invites, ...d.today, ...d.next], () => refereeDashboard());

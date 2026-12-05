@@ -65,11 +65,13 @@ export function mountApp(active = '/app') {
   if (layoutKind !== 'app') {
     layoutKind = 'app';
     const menu = MENUS[u.role] || MENUS.participant;
-    const bottom = menu.filter(([, p]) => !['/app/help', '/app/settings'].includes(p)).slice(0, 4);
+    const fabTo = { organizer: '/app/competition/new', participant: '/competitions' }[u.role] || '';
+    const bottom = menu.filter(([, p]) => !['/app/help', '/app/settings'].includes(p)).slice(0, fabTo ? 3 : 4);
     $('#app').innerHTML = `
       <div class="shell">
         <aside class="sidebar" id="sidebar" aria-label="Menu">${logo(true)}
-          <div class="nav-sep">${t('role.' + u.role)}</div>
+          <div class="sb-user"><span class="avatar" style="width:38px;height:38px;font-size:.85rem">${u.avatar_url ? `<img src="${esc(u.avatar_url)}" alt="">` : initials(u)}</span><div><b>${esc(fullName(u))}</b><small>${t('role.' + u.role)}</small></div></div>
+          <div class="nav-sep">${t('nav.menu')}</div>
           ${menu.map(([ic, p, k]) => `<a class="nav-i" href="${p}" data-link data-nav="${p}">${icon(ic, 20)}<span>${t(k)}</span>${p === '/app/notifications' ? '<span class="cnt hide" data-unread></span>' : ''}</a>`).join('')}
           <div style="margin-top:auto;padding:.8rem .4rem 0">${langSwitch(true)}</div>
           <button class="nav-i" id="logout-btn" style="background:none;border:0;cursor:pointer;width:100%;font-family:inherit">${icon('logout', 20)}<span>${t('auth.logout')}</span></button>
@@ -80,14 +82,14 @@ export function mountApp(active = '/app') {
             <div class="search">${icon('search', 18)}<input id="gsearch" type="search" placeholder="${esc(t('search.placeholder'))}" autocomplete="off" aria-label="${esc(t('search.placeholder'))}"><div id="gresults" class="search-res hide"></div></div>
             <div class="grow"></div>
             <a class="icon-btn" href="/app/notifications" data-link aria-label="${t('nav.notifications')}">${icon('bell', 22)}<span class="dot hide" data-unread></span></a>
-            <div style="position:relative"><button class="icon-btn" id="user-btn" aria-haspopup="true" aria-label="${t('nav.profile')}"><span class="avatar" style="width:36px;height:36px;font-size:.85rem">${u.avatar_url ? `<img src="${esc(u.avatar_url)}" alt="">` : initials(u)}</span></button>
+            <div style="position:relative"><button class="icon-btn who" id="user-btn" aria-haspopup="true" aria-label="${t('nav.profile')}"><span class="who-t"><b>${esc(u.first_name || '')}</b><small>${t('role.' + u.role)}</small></span><span class="avatar" style="width:36px;height:36px;font-size:.85rem">${u.avatar_url ? `<img src="${esc(u.avatar_url)}" alt="">` : initials(u)}</span></button>
               <div class="menu hide" id="user-menu"><div style="padding:.6rem .8rem"><b>${esc(fullName(u))}</b><div class="small muted">${esc(u.email)}</div><span class="badge b-green" style="margin-top:.3rem">${t('role.' + u.role)}</span></div>
                 <a href="/app/settings" data-link>${icon('settings', 18)} ${t('nav.settings')}</a><a href="/" data-link>${icon('globe', 18)} ${t('nav.public_site')}</a><button id="logout-btn2">${icon('logout', 18)} ${t('auth.logout')}</button></div></div>
           </header>
           <div class="content" id="view"></div>
         </div>
       </div>
-      <nav class="bottom-nav" aria-label="Quick">${bottom.map(([ic, p, k]) => `<a href="${p}" data-link data-nav="${p}">${icon(ic, 22)}<span>${t(k)}</span>${p === '/app/notifications' ? '<span class="cnt hide" data-unread></span>' : ''}</a>`).join('')}<button id="more-btn">${icon('menu', 22)}<span>${t('nav.more')}</span></button></nav>`;
+      <nav class="bottom-nav" aria-label="Quick">${bottom.map(([ic, p, k], i) => (i === 2 && fabTo ? `<a class="fab" href="${fabTo}" data-link aria-label="${t('nav.new')}">${icon('plus', 26)}</a>` : '') + `<a href="${p}" data-link data-nav="${p}">${icon(ic, 22)}<span>${t(k)}</span>${p === '/app/notifications' ? '<span class="cnt hide" data-unread></span>' : ''}</a>`).join('')}<button id="more-btn">${icon('menu', 22)}<span>${t('nav.more')}</span></button></nav>`;
     wireShell();
     paintUnread();
   }

@@ -1107,5 +1107,15 @@
  "auth.by_email": "By email",
  "auth.by_phone": "By phone",
  "home.f4": "Real rating",
- "home.sport_count": "sports"
+ "home.sport_count": "sports",
+ "nav.menu": "Menu",
+ "nav.new": "New",
+ "ml.all": "All",
+ "ml.active": "Active",
+ "ml.draft": "Drafts",
+ "ml.done": "Finished",
+ "app.s_apply": "Applied",
+ "app.s_confirm": "Approved",
+ "app.s_schedule": "Scheduled",
+ "app.s_result": "Result"
 }

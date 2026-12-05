@@ -3,7 +3,7 @@ import { t, tr } from '../i18n.js';
 import { get, post, patch, del } from '../api.js';
 import { navigate } from '../router.js';
 import { mountApp } from '../layout.js';
-import { compCard, matchRow, kpi, tableWrap, tr as trow, standingsTable, bracket, championsBlock, rankingTable, swissInfo } from '../components.js';
+import { gradFor, compCard, matchRow, kpi, tableWrap, tr as trow, standingsTable, bracket, championsBlock, rankingTable, swissInfo } from '../components.js';
 import { editMatch } from './chief.js';
 import { openResultModal } from './referee.js';
 import { REGIONS, venuesView } from './public.js';
@@ -23,8 +23,19 @@ export async function myCompetitionsView() {
   const v = mountApp('/app/my-competitions');
   v.innerHTML = `<div class="page-head"><h1>${t('nav.my_competitions')}</h1><a class="btn btn-primary" href="/app/competition/new" data-link>${icon('plus', 18)} ${t('nav.new_competition')}</a></div>${spinner()}`;
   const d = await get('/organizer/competitions');
-  const H = [t('wiz.title'), t('wiz.sport'), t('filter.status'), t('comp.entrants'), t('wiz.dates'), ''];
-  v.innerHTML = `<div class="page-head"><h1>${t('nav.my_competitions')}</h1><a class="btn btn-primary" href="/app/competition/new" data-link>${icon('plus', 18)} ${t('nav.new_competition')}</a></div>${d.items.length ? tableWrap(H, d.items.map((c) => trow([`<a href="/app/competition/${c.id}" data-link><b>${esc(c.title)}</b></a>`, `${esc(c.sport?.icon || '')} ${esc(sportName(c.sport))}`, badge(c.status), `${c.entrants ?? 0}/${c.max_entrants}${c.pending ? ` <span class="badge b-amber">+${c.pending}</span>` : ''}`, `${fmtDate(c.start_date)}`, `<a class="btn btn-light btn-sm" href="/app/competition/${c.id}" data-link>${t('comp.manage')}</a>`], H)).join('')) : empty(t('comp.none_mine'), '🏆')}`;
+  const ACTIVE = ['published', 'registration_open', 'registration_closed', 'scheduled', 'in_progress'];
+  const groups = { all: () => true, active: (c) => ACTIVE.includes(c.status), draft: (c) => c.status === 'draft', done: (c) => c.status === 'completed' };
+  let f = 'all';
+  const draw = () => {
+    const list = d.items.filter(groups[f]);
+    v.innerHTML = `<div class="page-head"><h1>${t('nav.my_competitions')}</h1><a class="btn btn-primary" href="/app/competition/new" data-link>${icon('plus', 18)} ${t('nav.new_competition')}</a></div>
+    <div class="tabs-row">${Object.keys(groups).map((k) => `<button data-f="${k}" class="${f === k ? 'on' : ''}">${t('ml.' + k)} (${d.items.filter(groups[k]).length})</button>`).join('')}</div>
+    <div class="card" style="padding:0">${list.length ? list.map((c) => `<div class="cc-row"><div class="cc-th" style="background:${gradFor(c.id)}">${esc(c.sport?.icon || '🏆')}</div>
+      <div><h4><a href="/app/competition/${c.id}" data-link>${esc(c.title)}</a></h4><div class="meta"><span>${esc(sportName(c.sport))}</span><span>${icon('calendar', 13)} ${fmtDate(c.start_date)}</span><span>${icon('users', 13)} ${c.entrants ?? 0}/${c.max_entrants}${c.pending ? ` <span class="badge b-amber">+${c.pending}</span>` : ''}</span></div></div>
+      <div class="flex">${badge(c.status)}<a class="btn btn-light btn-sm" href="/app/competition/${c.id}" data-link>${t('comp.manage')}</a></div></div>`).join('') : empty(t('comp.none_mine'), '🏆')}</div>`;
+  };
+  draw();
+  v.onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { f = b.dataset.f; draw(); } };
 }
 
 // ---------- Wizard (12 bosqich) ----------

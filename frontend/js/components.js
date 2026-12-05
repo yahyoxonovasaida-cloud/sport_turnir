@@ -95,3 +95,23 @@ export const tableWrap = (headers, rowsHtml, { cards = true } = {}) =>
 export const tr = (cells, headers, attrs = '') => `<tr ${attrs}>${cells.map((c, i) => `<td data-l="${esc(headers[i] || '')}">${c}</td>`).join('')}</tr>`;
 
 void fmtTime;
+
+// ---------- Grafiklar (SVG, tashqi kutubxonasiz) ----------
+export const CHART_COLORS = ['#10b981', '#0b3d32', '#f59e0b', '#7c3aed', '#3b82f6', '#ef4444', '#14b8a6', '#94a3b8'];
+export function areaChart(points) {
+  if (!points.length) return empty(t('home.no_results'), '📈');
+  const W = 560, H = 200, P = 28, max = Math.max(1, ...points.map((p) => p.value));
+  const x = (i) => P + (points.length === 1 ? (W - 2 * P) / 2 : (i * (W - 2 * P)) / (points.length - 1));
+  const y = (v) => H - P - (v / max) * (H - 2 * P);
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
+  const area = `${line} L${x(points.length - 1).toFixed(1)},${H - P} L${x(0).toFixed(1)},${H - P} Z`;
+  const grid = [0, .5, 1].map((f) => `<line x1="${P}" x2="${W - P}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="#e2e8f0"/><text x="${P - 6}" y="${y(max * f) + 4}" text-anchor="end" font-size="10" fill="#94a3b8">${Math.round(max * f)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="area-chart" role="img" style="width:100%;height:auto"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10b981" stop-opacity=".35"/><stop offset="1" stop-color="#10b981" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#ag)"/><path d="${line}" fill="none" stroke="#059669" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.value)}" r="4" fill="#fff" stroke="#059669" stroke-width="2.5"><title>${esc(p.label)}: ${p.value}</title></circle><text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#64748b">${esc(p.label)}</text>`).join('')}</svg>`;
+}
+export function donutChart(items) {
+  const total = items.reduce((a, b) => a + b.value, 0);
+  if (!total) return empty(t('home.no_results'), '🍩');
+  const R = 52, C = 2 * Math.PI * R; let off = 0;
+  const segs = items.map((it, i) => { const len = (it.value / total) * C; const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${CHART_COLORS[i % CHART_COLORS.length]}" stroke-width="20" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"><title>${esc(it.label)}: ${it.value}</title></circle>`; off += len; return s; }).join('');
+  return `<div class="donut-wrap"><svg viewBox="0 0 140 140" width="150" height="150" role="img">${segs}<text x="70" y="68" text-anchor="middle" font-size="22" font-weight="800" fill="#0b3d32">${total}</text><text x="70" y="86" text-anchor="middle" font-size="10" fill="#64748b">${esc(t('nav.competitions'))}</text></svg><div class="legend">${items.map((it, i) => `<div><i style="background:${CHART_COLORS[i % CHART_COLORS.length]}"></i><span>${esc(it.label)}</span><b>${Math.round((it.value / total) * 100)}%</b></div>`).join('')}</div></div>`;
+}

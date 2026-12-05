@@ -3,7 +3,7 @@ import { t, tr } from '../i18n.js';
 import { get, post, patch } from '../api.js';
 import { navigate } from '../router.js';
 import { mountApp } from '../layout.js';
-import { kpi, tableWrap, tr as trow } from '../components.js';
+import { areaChart, donutChart, kpi, tableWrap, tr as trow } from '../components.js';
 
 const reasonOf = (r) => (r && typeof r === 'object' ? r.v : r);
 
@@ -18,8 +18,8 @@ export async function adminDashboard() {
   v.innerHTML = `<div class="page-head"><h1>${t('nav.dashboard')}</h1></div>
     <div class="kpis">${kpi({ v: k.users, l: t('adm.users'), ic: 'users', href: '/app/admin/users' })}${kpi({ v: k.participants, l: t('role.participant'), ic: 'user', href: '/app/admin/users?role=participant' })}${kpi({ v: k.organizers, l: t('role.organizer'), ic: 'trophy', href: '/app/admin/users?role=organizer' })}${kpi({ v: k.referees, l: t('role.referee'), ic: 'flag', href: '/app/admin/users?role=referee' })}${kpi({ v: k.competitions, l: t('nav.competitions'), ic: 'trophy', href: '/app/admin/competitions' })}${kpi({ v: k.live_matches, l: t('adm.live'), ic: 'play', color: 'green', href: '/app/admin/competitions' })}${kpi({ v: k.teams, l: t('nav.teams'), ic: 'users', href: '/app/admin/users' })}${kpi({ v: k.paid_transactions, l: t('adm.paid'), ic: 'money', href: '/app/admin/payments' })}${kpi({ v: k.open_reports, l: t('adm.reports'), ic: 'shield', color: k.open_reports ? 'red' : '', href: '/app/moderation' })}</div>
     <p class="muted small" style="margin-top:.6rem">${t('adm.revenue')}: <b>${esc(rev)}</b> <span class="hint">(${t('adm.revenue_note')})</span></p>
-    <div class="grid g2" style="margin-top:1rem"><div class="card"><h3>${t('adm.reg_chart')}</h3>${months.length ? `<div class="bars">${months.map(([m, n]) => `<div class="bar"><i style="height:${Math.round((n / max) * 100)}%"></i><b>${n}</b><span>${m.slice(5)}</span></div>`).join('')}</div>` : empty(t('home.no_results'))}</div>
-    <div class="card"><h3>${t('adm.by_sport')}</h3>${sports.length ? sports.map(([c, n]) => { const s = state.sports.find((x) => x.code === c); return `<div style="margin:.5rem 0"><div class="flex between small"><span>${s?.icon || ''} ${esc(sportName(s) || c)}</span><b>${n}</b></div><div class="progress"><i style="width:${(n / smax) * 100}%"></i></div></div>`; }).join('') : empty(t('home.no_results'))}</div></div>`;
+    <div class="grid g2" style="margin-top:1rem"><div class="card chart-card"><h3>${t('adm.reg_chart')}</h3>${areaChart(months.map(([m, n]) => ({ label: m.slice(5), value: n })))}</div>
+    <div class="card chart-card"><h3>${t('adm.by_sport')}</h3>${donutChart(sports.map(([c, n]) => { const s = state.sports.find((x) => x.code === c); return { label: `${s?.icon || ''} ${sportName(s) || c}`, value: n }; }))}</div></div>`;
 }
 
 export async function adminUsersView(ctx) {

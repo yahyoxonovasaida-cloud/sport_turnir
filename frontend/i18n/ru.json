@@ -1107,5 +1107,15 @@
  "auth.by_email": "По email",
  "auth.by_phone": "По телефону",
  "home.f4": "Реальный рейтинг",
- "home.sport_count": "видов спорта"
+ "home.sport_count": "видов спорта",
+ "nav.menu": "Меню",
+ "nav.new": "Новое",
+ "ml.all": "Все",
+ "ml.active": "Активные",
+ "ml.draft": "Черновики",
+ "ml.done": "Завершённые",
+ "app.s_apply": "Заявка",
+ "app.s_confirm": "Подтверждение",
+ "app.s_schedule": "Расписание",
+ "app.s_result": "Результат"
 }
