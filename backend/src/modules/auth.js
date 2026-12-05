@@ -117,9 +117,10 @@ route('POST', '/auth/verify-otp', limit('verify', 20, 3600000), async (ctx) => {
 });
 
 route('POST', '/auth/login', limit('login', 20, 600000), async (ctx) => {
-  const email = normEmail(ctx.body.email);
   const password = String(ctx.body.password || '');
-  const u = await db.one('users', { email });
+  const phone = ctx.body.phone ? normalizePhone(ctx.body.phone) : null;
+  const u = phone ? await db.one('users', { phone }) : await db.one('users', { email: normEmail(ctx.body.email) });
+  const email = u?.email || normEmail(ctx.body.email);
   const fail = () => { throw bad('invalid_credentials'); };
   if (!u || u.deleted_at || !u.password_hash) return fail();
   if (u.locked_until && new Date(u.locked_until) > new Date()) throw new HttpError(429, 'account_locked');

@@ -80,7 +80,7 @@ function countdown(el, secs, onDone) {
 }
 
 function otpScreen({ email, devOtp, resendIn = 60, purpose = 'register', onVerified, extraHtml = '', verify }) {
-  authPage(`<h1>${t('auth.verify_title')}</h1><p class="muted">${t('auth.verify_text', { email: esc(email) })}</p>
+  authPage(`<div class="mail-ico" aria-hidden="true">✉️</div><h1 class="center">${t('auth.verify_title')}</h1><p class="muted center">${t('auth.verify_text', { email: esc(email) })}</p>
     ${devOtp && state.config?.features?.dev_otp ? `<div class="alert a-warn" id="dev-otp">${icon('info', 18)}<div><b>${t('auth.dev_otp')}</b>: <code style="font-size:1.1rem">${esc(devOtp)}</code><div class="small">${t('auth.dev_otp_note')}</div></div></div>` : ''}
     <div id="otp-wrap">${otpHtml()}</div>${extraHtml}
     <div class="center"><span class="muted small" id="cd"></span> <button class="btn btn-ghost btn-sm hide" id="resend">${t('auth.resend')}</button></div>
@@ -111,19 +111,23 @@ function successScreen(msg, then) {
 export function loginView() {
   authPage(`<h1>${t('auth.login_title')}</h1><p class="muted">${t('auth.login_sub')}</p>
     <div id="gsi-slot"></div><div class="divider">${t('auth.or')}</div>
+    <div class="tabs" role="tablist"><button type="button" class="on" data-m="email">${t('auth.by_email')}</button><button type="button" data-m="phone">${t('auth.by_phone')}</button></div>
     <form id="f" novalidate>
-      <div class="field"><label for="email">${t('auth.email')}</label><input class="input" id="email" name="email" type="email" autocomplete="username" inputmode="email" required></div>
+      <div class="field" id="f-email"><label for="email">${t('auth.email')}</label><input class="input" id="email" name="email" type="email" autocomplete="username" inputmode="email"></div>
+      <div class="field hide" id="f-phone"><label>${t('auth.phone')}</label>${phoneField('')}</div>
       ${pwField('password', t('auth.password'))}
       <div class="flex between" style="margin-bottom:1rem"><label class="check"><input type="checkbox" name="remember" checked> ${t('auth.remember')}</label><a href="/forgot" data-link class="small">${t('auth.forgot')}</a></div>
       <button class="btn btn-primary btn-block" type="submit">${t('auth.login')}</button></form>
     <p class="center muted" style="margin-top:1.2rem">${t('auth.no_account')} <a href="/register" data-link><b>${t('auth.register')}</b></a></p>`);
   wireEyes();
-  const form = $('#f');
+  const form = $('#f'); let mode = 'email';
+  $$('.tabs button').forEach((b) => b.onclick = () => { mode = b.dataset.m; $$('.tabs button').forEach((x) => x.classList.toggle('on', x === b)); $('#f-email').classList.toggle('hide', mode !== 'email'); $('#f-phone').classList.toggle('hide', mode !== 'phone'); });
   form.onsubmit = async (e) => {
     e.preventDefault(); const btn = $('button[type=submit]', form); const d = Object.fromEntries(new FormData(form));
-    if (!d.email || !d.password) return toast(t('err.fill_all'), 'err');
+    const ident = mode === 'phone' ? { phone: d.phone } : { email: d.email };
+    if (!(mode === 'phone' ? d.phone : d.email) || !d.password) return toast(t('err.fill_all'), 'err');
     busy(btn, true);
-    try { const r = await post('/auth/login', { email: d.email, password: d.password, remember: !!d.remember }, { silent: true }); afterLogin(r.user); }
+    try { const r = await post('/auth/login', { ...ident, password: d.password, remember: !!d.remember }, { silent: true }); afterLogin(r.user); }
     catch (err) {
       busy(btn, false);
       if (err.code === 'email_not_verified') return otpScreen({ email: err.data.email || d.email, devOtp: err.data.dev_otp, resendIn: err.data.resend_in || 60, verify: (c) => post('/auth/verify-otp', { email: d.email, code: c }), onVerified: (r) => successScreen(t('auth.welcome'), () => afterLogin(r.user)) });
@@ -193,7 +197,7 @@ export function forgotView() {
 }
 
 function resetStep(email, r) {
-  authPage(`<h1>${t('auth.reset_title')}</h1><p class="muted">${t('auth.verify_text', { email: esc(email) })}</p>
+  authPage(`<h1>${t('auth.reset_title')}</h1><p class="muted center">${t('auth.verify_text', { email: esc(email) })}</p>
     ${r.dev_otp && state.config?.features?.dev_otp ? `<div class="alert a-warn">${icon('info', 18)}<div><b>${t('auth.dev_otp')}</b>: <code style="font-size:1.1rem">${esc(r.dev_otp)}</code></div></div>` : ''}
     <form id="f" novalidate><div id="otp-wrap">${otpHtml()}</div>${pwField('password', t('auth.new_password'), 'new-password')}${pwField('password2', t('auth.password2'), 'new-password')}
     <p class="hint">${t('auth.password_rules')}</p><button class="btn btn-primary btn-block" type="submit">${t('auth.reset_password')}</button></form>

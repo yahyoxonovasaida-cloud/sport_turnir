@@ -1103,5 +1103,9 @@
  "wiz.visibility_hint": "«Havola bo'yicha» va «Yopiq» musobaqalar umumiy ro'yxatda ko'rinmaydi.",
  "wiz.weight": "Vazn toifasi",
  "wiz.weight_hint": "Masalan 60, 70, 80 → -60, -70, -80, +80 toifalar.",
- "wiz.weight_limits": "Vazn chegaralari (kg, vergul bilan)"
+ "wiz.weight_limits": "Vazn chegaralari (kg, vergul bilan)",
+ "auth.by_email": "Email orqali",
+ "auth.by_phone": "Telefon orqali",
+ "home.f4": "Real reyting",
+ "home.sport_count": "sport turi"
 }
