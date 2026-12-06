@@ -321,3 +321,9 @@ input.score { width: 84px; text-align: center; font-size: 1.4rem; font-weight: 8
 @media (max-width: 900px) { .home3 { grid-template-columns: 1fr; } }
 
 .auth.auth-center .auth-form { background: transparent; padding: 0; display: grid; place-items: center; } .carousel .comp-card { height: 100%; }
+
+/* Hero: to'liq kenglikdagi foto (mockup) */
+.hero.hero-bg { background: linear-gradient(90deg, #052e25 0%, #052e25 34%, rgba(5,46,37,.82) 48%, rgba(5,46,37,.1) 72%), url('/img/hero-trophy.jpg') right center / auto 100% no-repeat, #052e25; min-height: 440px; }
+.hero.hero-bg::before { display: none; }
+.hero.hero-bg .wrap { grid-template-columns: minmax(0, 640px); padding-top: 3.6rem; padding-bottom: 5.2rem; }
+@media (max-width: 900px) { .hero.hero-bg { background: linear-gradient(180deg, rgba(5,46,37,.55), #052e25 78%), url('/img/hero-trophy.jpg') 62% top / cover no-repeat, #052e25; min-height: 0; } }
