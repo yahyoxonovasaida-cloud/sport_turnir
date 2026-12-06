@@ -75,7 +75,7 @@ export async function loadDemo(ctx = null) {
   const mkUser = async (key, role, first, last, roles) => {
     n++; const loc = LOCS[n % LOCS.length];
     const email = `demo.${key}${DEMO_DOMAIN}`;
-    const row = await db.insert('users', { email, password_hash: hash, first_name: first, last_name: last, phone: `+99890${String(1000000 + n * 1117).slice(0, 7)}`, role, status: 'active', email_verified: true, lang: 'uz', region: loc[0], settings: { demo: true, location: { district: loc[1], address: loc[2] }, ...(roles ? { roles } : {}) }, referee_profile: role === 'referee' || role === 'chief_referee' ? { license: `DEMO-${n}`, category: '1', sports: ['chess', 'tennis', 'football', 'volleyball'], experience_years: 4 + n } : {} });
+    const row = await db.insert('users', { email, password_hash: hash, first_name: first, last_name: last, phone: `+99890${String(1000000 + n * 1117).slice(0, 7)}`, role, status: 'active', email_verified: true, lang: 'uz', region: loc[0], settings: { demo: true, demo_v: DEMO_VERSION, location: { district: loc[1], address: loc[2] }, ...(roles ? { roles } : {}) }, referee_profile: role === 'referee' || role === 'chief_referee' ? { license: `DEMO-${n}`, category: '1', sports: ['chess', 'tennis', 'football', 'volleyball'], experience_years: 4 + n } : {} });
     creds.push({ key, role, email });
     return { id: row.id, email, first_name: first, last_name: last };
   };
@@ -222,12 +222,20 @@ route('POST', '/admin/demo/load', ...admin, (ctx) => loadDemo(ctx));
 // Tozalangan bo'lsa (o'chirilgan demo hisoblar qolgan bo'ladi) qayta yuklanmaydi.
 export async function autoDemo() {
   if (process.env.AUTO_DEMO === 'off') return null;
-  const any = (await db.select('users', {})).some((u) => u.email?.endsWith(DEMO_DOMAIN));
-  if (any) return null;
+  const demo = (await db.select('users', {})).filter((u) => u.email?.endsWith(DEMO_DOMAIN) && !u.deleted_at);
+  const everDemo = (await db.select('users', {})).some((u) => u.email?.endsWith(DEMO_DOMAIN) || /^deleted\..*@demo\./.test(u.email || ''));
+  if (demo.length) {
+    // Eski versiyadagi demo: yangi tuzilmaga moslab qayta yuklanadi (Super Admin hisoblari tegilmaydi)
+    if (demo.some((u) => (u.settings?.demo_v || 0) < DEMO_VERSION)) { await clearDemo(null); return loadDemo(null); }
+    return null;
+  }
+  if (everDemo) return null;
   return loadDemo(null);
 }
 
-route('POST', '/admin/demo/clear', ...admin, async (ctx) => {
+export const DEMO_VERSION = 3; // demo ma'lumot tuzilmasi o'zgarganda oshiriladi — eski demo avtomatik yangilanadi
+
+async function clearDemo(ctx) {
   const now = new Date().toISOString();
   const users = (await db.select('users', { where: { deleted_at: null } })).filter((u) => u.email.endsWith(DEMO_DOMAIN));
   if (!users.length) throw bad('demo_missing');
@@ -237,6 +245,8 @@ route('POST', '/admin/demo/clear', ...admin, async (ctx) => {
     for (const v of await db.select('venues', { where: { created_by: u.id, active: true } })) { await db.update('venues', { id: v.id }, { active: false }); venues++; }
     await db.update('users', { id: u.id }, { deleted_at: now, status: 'blocked', email: `deleted.${u.id}${DEMO_DOMAIN}` });
   }
-  await audit(ctx, 'admin.demo_clear', 'system', null, { after: { users: users.length, competitions: comps } });
+  if (ctx) await audit(ctx, 'admin.demo_clear', 'system', null, { after: { users: users.length, competitions: comps } });
   return { ok: true, users: users.length, competitions: comps, venues };
-});
+}
+route('POST', '/admin/demo/clear', ...admin, async (ctx) => clearDemo(ctx));
+route('POST', '/admin/demo/reload', ...admin, async (ctx) => { try { await clearDemo(ctx); } catch (e) { if (e.message !== 'demo_missing') throw e; } return loadDemo(ctx); });

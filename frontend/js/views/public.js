@@ -5,6 +5,7 @@ import { navigate } from '../router.js';
 import { mountPublic } from '../layout.js';
 import { ensureProfile, avatar } from '../profile.js';
 import { sportIco, compCard, matchRow, standingsTable, bracket, gradFor, championsBlock, rankingTable, swissInfo, rulesCard, drawBlock } from '../components.js';
+import { openResultModal } from './referee.js';
 import { promptInstall, isStandalone } from '../pwa.js';
 
 export const REGIONS = ['Toshkent shahri', 'Toshkent viloyati', 'Andijon', 'Buxoro', "Farg'ona", 'Jizzax', 'Xorazm', 'Namangan', 'Navoiy', 'Qashqadaryo', "Qoraqalpog'iston Resp.", 'Samarqand', 'Sirdaryo', 'Surxondaryo'];
@@ -142,10 +143,23 @@ export async function competitionView(ctx) {
       ${isOwner && c.invite_code ? `<div class="card"><h3>${t('comp.invite_link')}</h3><code>${esc(location.origin + '/competitions/' + c.id + '?code=' + c.invite_code)}</code></div>` : ''}</div></div>`,
     entrants: async () => { const r = await get(`/competitions/${c.id}/entrants${code}`, { silent: true }); return r.items.length ? `<div class="grid auto">${r.items.map((e, i) => `<div class="card flex"><span class="avatar">${i + 1}</span><b>${esc(e.name)}</b></div>`).join('')}</div>` : empty(t('comp.no_entrants'), '👥'); },
     schedule: async () => { const r = await get(`/competitions/${c.id}/matches${code}`, { silent: true }); if (!r.items.length) return empty(t('comp.no_schedule'), '🗓️'); const byDay = {}; r.items.forEach((m) => { const k = m.start_at ? fmtDate(m.start_at, { weekday: 'long', day: 'numeric', month: 'long' }) : '—'; (byDay[k] ||= []).push(m); }); return Object.entries(byDay).map(([day, ms]) => `<h4 style="margin:1rem 0 .4rem">${esc(day)}</h4><div class="card" style="padding:0">${ms.map((m) => matchRow(m)).join('')}</div>`).join(''); },
-    draw: async () => { const r = await get(`/competitions/${c.id}/matches${code}`, { silent: true }); return drawBlock(c, r.items); },
+    draw: async () => {
+      const [r, st] = await Promise.all([get(`/competitions/${c.id}/matches${code}`, { silent: true }), get(`/competitions/${c.id}/standings${code}`, { silent: true }).catch(() => ({}))]);
+      const canEdit = !!u && (c.chief_referee ? c.chief_referee.id === u.id : u.id === c.organizer_id) && ['scheduled', 'in_progress'].includes(c.status);
+      window.__drawMatches = r.items;
+      return drawBlock(c, r.items, { canEdit, standings: st.table?.length && !['knockout', 'double_elimination'].includes(c.format) ? standingsTable(st.table, st.rules, { swiss: c.format === 'swiss' }) : '' });
+    },
     standings: async () => { const [s, m] = await Promise.all([get(`/competitions/${c.id}/standings${code}`, { silent: true }), get(`/competitions/${c.id}/matches${code}`, { silent: true })]); return `${championsBlock(s.champions?.length ? s.champions : (s.champion ? [{ name: s.champion }] : []))}${swissInfo(s.swiss)}${bracket(m.items) ? `<div class="card"><h3>${t('comp.bracket')}</h3>${bracket(m.items)}</div>` : ''}${rankingTable(s.ranking, c.sport?.code)}${s.table?.length ? standingsTable(s.table, s.rules, { swiss: c.format === 'swiss' }) : ''}`; },
   };
   const show = async (k) => { $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === k)); $('#tabc').innerHTML = spinner(); try { $('#tabc').innerHTML = await tabs[k](); } catch { $('#tabc').innerHTML = empty(t('err.generic')); } };
+  $('#tabc').addEventListener('click', async (e) => {
+    const el = e.target.closest('[data-mid][data-open]'); if (!el || !el.closest('.can-edit')) return;
+    const m = (window.__drawMatches || []).find((x) => x.id === el.dataset.mid); if (!m) return;
+    m.sport_code = c.sport?.code; m.competition_id = c.id;
+    await openResultModal(m, { organizer: true });
+    show('draw');
+  });
+  $('#tabc').addEventListener('click', async (e) => { if (!e.target.closest('#swiss-next')) return; try { await post(`/competitions/${c.id}/swiss/next`); toast(t('common.done')); show('draw'); } catch { /* api.js xatoni ko'rsatadi */ } });
   $('#tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab); };
   show('info');
 

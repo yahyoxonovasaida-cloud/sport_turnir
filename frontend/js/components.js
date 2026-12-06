@@ -46,7 +46,8 @@ export function standingsTable(rows, rules, { swiss = false } = {}) {
 const bmatch = (m) => {
   const done = m.status === 'completed';
   const cls = (id) => (done && m.winner_id === id ? 'w' : '');
-  return `<div class="b-match ${m.conditional ? 'cond' : ''} ${m.status === 'cancelled' ? 'off' : ''}">${m.label ? `<span class="b-lbl">${esc(m.label)}</span>` : ''}<div class="${cls(m.a_id)}"><span>${esc(m.a_name || t('match.tbd'))}</span><span class="sc">${done ? m.score_a : ''}</span></div><div class="${cls(m.b_id)}"><span>${esc(m.b_name || t('match.tbd'))}</span><span class="sc">${done ? m.score_b : ''}</span></div></div>`;
+  const open = m.a_id && m.b_id && !['completed', 'cancelled'].includes(m.status);
+  return `<div class="b-match ${m.conditional ? 'cond' : ''} ${m.status === 'cancelled' ? 'off' : ''}" data-mid="${m.id}" ${open ? 'data-open="1"' : ''}>${m.label ? `<span class="b-lbl">${esc(m.label)}</span>` : ''}<div class="${cls(m.a_id)}"><span>${esc(m.a_name || t('match.tbd'))}</span><span class="sc">${done ? m.score_a : ''}</span></div><div class="${cls(m.b_id)}"><span>${esc(m.b_name || t('match.tbd'))}</span><span class="sc">${done ? m.score_b : ''}</span></div></div>`;
 };
 const colsOf = (ms, nameFn) => {
   const rounds = [...new Set(ms.map((m) => m.round))].sort((a, b) => a - b);
@@ -166,10 +167,11 @@ function roundsList(ms, label) {
   return rounds.map((r) => `<div class="draw-round"><h5>${label ? label(r) : t('draw.round_n', { n: r })}</h5>${ms.filter((m) => m.round === r).sort((a, b) => a.number - b.number).map((m) => {
     const bye = m.details?.bye || (!m.b_id && m.a_id);
     const done = m.status === 'completed';
-    return `<div class="draw-pair"><span>${esc(m.a_name || t('match.tbd'))}</span><b>${bye ? t('draw.bye') : (done ? `${m.score_a} : ${m.score_b}` : 'vs')}</b><span>${bye ? '' : esc(m.b_name || t('match.tbd'))}</span></div>`;
+    const open = m.a_id && m.b_id && !done;
+    return `<div class="draw-pair" data-mid="${m.id}" ${open ? 'data-open="1"' : ''}><span>${esc(m.a_name || t('match.tbd'))}</span><b>${bye ? t('draw.bye') : (done ? `${m.score_a} : ${m.score_b}` : 'vs')}</b><span>${bye ? '' : esc(m.b_name || t('match.tbd'))}</span></div>`;
   }).join('')}</div>`).join('');
 }
-export function drawBlock(c, matches) {
+export function drawBlock(c, matches, { standings = '', canEdit = false } = {}) {
   if (!matches.length) return `<div class="card">${empty(t('draw.empty'), '🎲')}</div>`;
   const method = { rating: t('draw.m_rating'), seed: t('draw.m_seed'), random: t('draw.m_random') }[c.rules?.seeding || c.seeding || 'random'] || t('draw.m_random');
   const help = t('fmt.help.' + c.format);
@@ -187,5 +189,7 @@ export function drawBlock(c, matches) {
   if (sw.length) parts.push(`<div class="card"><h3>${t('draw.rounds')}</h3><div class="draw-rounds">${roundsList(sw)}</div></div>`);
   const ht = by(['heat', 'event']);
   if (ht.length) parts.push(`<div class="card"><h3>${t('draw.rounds')}</h3><div class="draw-rounds">${roundsList(ht, (r) => t('draw.heat', { n: r }))}</div></div>`);
-  return parts.join('');
+  if (c.format === 'swiss' && sw.length) parts.push(`<div class="alert a-info">${t('draw.swiss_next')}${canEdit ? ` <button class="btn btn-primary btn-sm" id="swiss-next">${t('draw.next_round')}</button>` : ''}</div>`);
+  if (standings) parts.push(`<div class="card"><h3>${t('comp.tab_standings')}</h3>${standings}</div>`);
+  return `<div class="${canEdit ? 'can-edit' : ''}">${canEdit ? `<div class="alert a-info">${t('draw.edit_hint')}</div>` : ''}${parts.join('')}</div>`;
 }

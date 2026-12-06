@@ -1295,5 +1295,8 @@
  "help.t.multirole.title": "Bir nechta rol, jamoa va murabbiy",
  "help.t.multirole.body": "Bitta akkaunt bilan bir nechta rol olish mumkin: ishtirokchi + tashkilotchi + hakam. Rolni yuqoridagi menyudan almashtiring|Ishtirokchi jamoa tuzsa — sardor bo'ladi; a'zolar taklif orqali qo'shiladi, sardorni ovoz berish bilan almashtirish mumkin|Murabbiy jamoaga qo'shilib, o'yinchilarni kuzatadi, lekin o'zi o'ynamaydi|Profilda manzil va tug'ilgan sana to'liq bo'lsa arizalar tezroq tasdiqlanadi|Super Admin va Admin — bitta shaxs: istalgan rolga o'tib tizimni sinab ko'rishi mumkin",
  "help.t.app.title": "Ilova, bildirishnomalar va yangilanish",
- "help.t.app.body": "Yuqoridagi «Ilovani yuklab olish» tugmasi orqali telefon yoki kompyuterga o'rnating|Sozlamalar → Bildirishnomalar: Push yoqilsa xabarlar Telegram singari qurilmaga keladi|Yangi versiya chiqsa, eski versiya bloklanadi va «Yangilash» tugmasi chiqadi — bosing, tayyor|Til: yuqori o'ngdagi tanlagich yoki Sozlamalar|Kalendarga qo'shish: o'yinlaringizni .ics fayl sifatida yuklab oling"
+ "help.t.app.body": "Yuqoridagi «Ilovani yuklab olish» tugmasi orqali telefon yoki kompyuterga o'rnating|Sozlamalar → Bildirishnomalar: Push yoqilsa xabarlar Telegram singari qurilmaga keladi|Yangi versiya chiqsa, eski versiya bloklanadi va «Yangilash» tugmasi chiqadi — bosing, tayyor|Til: yuqori o'ngdagi tanlagich yoki Sozlamalar|Kalendarga qo'shish: o'yinlaringizni .ics fayl sifatida yuklab oling",
+ "draw.swiss_next": "Keyingi turlar avvalgi tur natijalari kiritilgach avtomatik tuziladi (Bosh hakam «Keyingi tur» tugmasini bosadi).",
+ "draw.edit_hint": "O'yin natijasini kiritish uchun yashil punktir katakni bosing: hisobni yozing — g'olib avtomatik keyingi bosqichga o'tadi. Nokautda durang bo'lsa g'olibni (penalti/qo'shimcha vaqt) tanlang.",
+ "draw.next_round": "Keyingi turni tuzish"
 }

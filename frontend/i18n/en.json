@@ -1295,5 +1295,8 @@
  "help.t.multirole.title": "Multiple roles, teams and coach",
  "help.t.multirole.body": "One account can hold several roles: participant + organizer + referee. Switch role in the top menu|A participant who creates a team becomes captain; members join by invite and the captain can be changed by vote|A coach joins a team and follows the players but doesn't play|A complete profile (address, birth date) speeds up approvals|Super Admin and Admin are one person who can switch to any role",
  "help.t.app.title": "App, notifications and updates",
- "help.t.app.body": "Use the “Get the app” button on top to install on phone or computer|Settings → Notifications: enable Push to get messages like Telegram|When a new version ships the old one is locked with an Update button|Language: top-right selector or Settings|Calendar: download your matches as an .ics file"
+ "help.t.app.body": "Use the “Get the app” button on top to install on phone or computer|Settings → Notifications: enable Push to get messages like Telegram|When a new version ships the old one is locked with an Update button|Language: top-right selector or Settings|Calendar: download your matches as an .ics file",
+ "draw.swiss_next": "Next rounds are built automatically once the previous round's results are entered (the chief referee presses “Next round”).",
+ "draw.edit_hint": "To enter a result click a match with the green dashed outline: the winner moves on automatically. If a knockout game is tied, pick the winner (penalties/extra time).",
+ "draw.next_round": "Build next round"
 }

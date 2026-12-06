@@ -400,3 +400,10 @@ html { scrollbar-gutter: stable; }
 /* Yuqori menyu: matn bo'linib ketmasin */
 .nav a,.nav-links a,.topnav a,header nav a{white-space:nowrap}
 .pub-nav nav a{white-space:nowrap}.pub-nav .panel{min-width:0}.pub-nav nav{min-width:0;flex-wrap:nowrap}@media(max-width:1280px){.pub-nav nav a{padding-left:.55rem;padding-right:.55rem;font-size:.92rem}}
+.can-edit [data-open]{cursor:pointer;outline:2px dashed rgba(16,185,129,.55);outline-offset:1px;transition:background .15s}
+.can-edit [data-open]:hover{background:rgba(16,185,129,.12)}
+.can-edit,.draw-rounds{min-width:0}
+.draw-rounds{grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
+.tbl-wrap{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+.tbl.cross th.l{position:sticky;left:0;background:#fff;z-index:1;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){.b-scroll{overflow-x:auto;max-width:100%}.b-match{min-width:210px}}

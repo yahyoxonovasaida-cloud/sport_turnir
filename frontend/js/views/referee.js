@@ -2,6 +2,8 @@ import { $, $$, esc, icon, state, toast, modal, confirmBox, badge, fmtDateTime, 
 import { t } from '../i18n.js';
 import { get, post } from '../api.js';
 
+const SETS = ['volleyball', 'tennis', 'tabletennis', 'badminton'];
+const CHESSLIKE = ['chess', 'checkers'];
 const EVENT_STAGES = ['heat', 'event'];
 export const parseTime = (v) => { const m = String(v || '').trim().match(/^(?:(\d{1,2}):)?(\d{1,2})(?:[.,](\d{1,3}))?$/); if (!m) return NaN; return Math.round(((Number(m[1] || 0) * 60) + Number(m[2])) * 1000 + Number(String(m[3] || '0').padEnd(3, '0'))); };
 const modeOf = (m) => state.sports.find((x) => x.code === (m.sport_code || m.sport))?.config?.mode || 'timed';
@@ -12,10 +14,10 @@ import { matchRow, kpi } from '../components.js';
 export function resultForm(m) {
   const code = m.sport_code || (typeof m.sport === 'string' ? m.sport : '') || 'other';
   const a = esc(m.a_name || 'A'), b = esc(m.b_name || 'B');
-  const num = (n, ph = '0') => `<input class="input score" type="number" inputmode="numeric" min="0" step="${code === 'chess' ? '0.5' : '1'}" name="${n}" placeholder="${ph}">`;
+  const num = (n, ph = '0') => `<input class="input score" type="number" inputmode="numeric" min="0" step="${CHESSLIKE.includes(code) ? '0.5' : '1'}" name="${n}" placeholder="${ph}">`;
   let body;
-  if (code === 'chess') body = `<div class="field"><label>${t('result.chess')}</label><select name="result"><option value="white">${a} (${t('result.white')})</option><option value="black">${b} (${t('result.black')})</option><option value="draw">${t('result.draw')}</option></select></div>`;
-  else if (code === 'volleyball' || code === 'tennis') body = `<p class="hint">${t('result.sets_hint')}</p><div id="sets">${[1, 2, 3].map((i) => `<div class="flex set-row" style="margin-bottom:.4rem"><b>${i}</b>${num('sa' + i)}<span>:</span>${num('sb' + i)}</div>`).join('')}</div><button type="button" class="btn btn-light btn-sm" id="addset">${icon('plus', 14)} ${t('result.add_set')}</button>`;
+  if (CHESSLIKE.includes(code)) body = `<div class="field"><label>${t('result.chess')}</label><select name="result"><option value="white">${a} (${t('result.white')})</option><option value="black">${b} (${t('result.black')})</option><option value="draw">${t('result.draw')}</option></select></div>`;
+  else if (SETS.includes(code)) body = `<p class="hint">${t('result.sets_hint')}</p><div id="sets">${[1, 2, 3].map((i) => `<div class="flex set-row" style="margin-bottom:.4rem"><b>${i}</b>${num('sa' + i)}<span>:</span>${num('sb' + i)}</div>`).join('')}</div><button type="button" class="btn btn-light btn-sm" id="addset">${icon('plus', 14)} ${t('result.add_set')}</button>`;
   else if (code === 'basketball') body = `<p class="hint">${t('result.quarters_hint')}</p>${[1, 2, 3, 4].map((i) => `<div class="flex" style="margin-bottom:.4rem"><b>Q${i}</b>${num('sa' + i)}<span>:</span>${num('sb' + i)}</div>`).join('')}`;
   else body = `<div class="flex" style="align-items:flex-end"><div class="field grow"><label>${a}</label>${num('a')}</div><b style="padding-bottom:.9rem">:</b><div class="field grow"><label>${b}</label>${num('b')}</div></div>`;
   const ko = m.stage === 'knockout' && code !== 'chess';
@@ -27,8 +29,8 @@ export function resultForm(m) {
 export function collectResult(m, d, ov) {
   const code = m.sport_code || (typeof m.sport === 'string' ? m.sport : '') || 'other';
   const details = {};
-  if (code === 'chess') details.result = d.result;
-  else if (code === 'volleyball' || code === 'tennis') {
+  if (CHESSLIKE.includes(code)) details.result = d.result;
+  else if (SETS.includes(code)) {
     const sets = []; for (let i = 1; d['sa' + i] !== undefined; i++) if (d['sa' + i] !== '' || d['sb' + i] !== '') sets.push([Number(d['sa' + i]), Number(d['sb' + i])]);
     details.sets = sets;
   } else if (code === 'basketball') {
