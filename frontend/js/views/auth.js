@@ -9,11 +9,9 @@ const GOOGLE_G = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="t
 
 function authPage(inner) {
   resetLayout();
-  $('#app').innerHTML = `<div class="auth">
-    <section class="auth-art"><div class="orb o1"></div><div class="orb o2"></div>${logo(true)}
-      <div><h2>${t('auth.art_title')}</h2><ul>${['art1', 'art2', 'art3', 'art4'].map((k) => `<li>${icon('check', 18)} ${t('auth.' + k)}</li>`).join('')}</ul></div>
-      <div class="small" style="opacity:.7">© ${new Date().getFullYear()} SportTurnir</div></section>
-    <section class="auth-form"><div class="auth-box"><div class="auth-top"><span class="logo" style="display:none">${LOGO_SVG}</span><a href="/" data-link class="btn btn-ghost btn-sm">${icon('back', 16)} ${t('nav.home')}</a>${langSwitch()}</div>${inner}</div></section></div>`;
+  $('#app').innerHTML = `<div class="auth auth-center">
+    <section class="auth-form"><div class="auth-box"><div class="auth-top"><a href="/" data-link class="btn btn-ghost btn-sm">${icon('back', 16)} ${t('nav.home')}</a>${langSwitch()}</div>
+      <div class="auth-logo">${logo(false)}</div>${inner}</div></section></div>`;
 }
 
 function pwField(name, label, ac = 'current-password') {

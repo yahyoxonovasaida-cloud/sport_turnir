@@ -1144,5 +1144,10 @@
  "demo.clear_confirm": "Barcha demo hisoblar bloklanadi va demo musobaqalar o'chiriladi. Davom etilsinmi?",
  "demo.cleared": "Demo tozalandi ({n} hisob)",
  "err.demo_exists": "Demo ma'lumotlar allaqachon yuklangan. Avval «Demo'ni tozalash» ni bosing.",
- "err.demo_missing": "Demo ma'lumot topilmadi."
+ "err.demo_missing": "Demo ma'lumot topilmadi.",
+ "home.live": "Jonli va oxirgi uchrashuvlar",
+ "home.standings": "Turnir jadvali",
+ "home.venues": "Musobaqa manzillari",
+ "home.on_map": "Xaritada ko'rish",
+ "home.no_venues": "Hozircha maydonlar yo'q"
 }

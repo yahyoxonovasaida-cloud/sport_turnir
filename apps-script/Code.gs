@@ -17,13 +17,16 @@
  * Kod o'zgartirilsa: Deploy → Manage deployments → Edit → New version.
  */
 
+// Qulay variant: Script properties o'rniga shu yerga ham yozish mumkin (Render'dagi APPS_SCRIPT_SECRET bilan BIR XIL bo'lsin).
+// Bo'sh qoldirilsa, Script properties'dagi SECRET ishlatiladi. Boshqa odamning secretini ISHLATMANG — o'zingiz yarating.
+var SECRET_CONST = '';
 var SENDER_NAME = 'SportTurnir';
 var MAX_PER_RECIPIENT_PER_HOUR = 6;
 
 function doPost(e) {
   try {
     var body = JSON.parse(e.postData.contents);
-    var secret = PropertiesService.getScriptProperties().getProperty('SECRET');
+    var secret = PropertiesService.getScriptProperties().getProperty('SECRET') || SECRET_CONST;
     if (!secret || body.secret !== secret) return json_({ ok: false, error: 'unauthorized' });
 
     var to = String(body.to || '').trim().toLowerCase();

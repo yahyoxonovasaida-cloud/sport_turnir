@@ -1144,5 +1144,10 @@
  "demo.clear_confirm": "All demo accounts will be blocked and demo competitions removed. Continue?",
  "demo.cleared": "Demo cleared ({n} accounts)",
  "err.demo_exists": "Demo data is already loaded. Click “Clear demo” first.",
- "err.demo_missing": "No demo data found."
+ "err.demo_missing": "No demo data found.",
+ "home.live": "Live and recent matches",
+ "home.standings": "Standings",
+ "home.venues": "Venues",
+ "home.on_map": "View on map",
+ "home.no_venues": "No venues yet"
 }
