@@ -1,7 +1,8 @@
 import { route, bad, forbidden, notFound, conflict, setCookie } from '../lib/http.js';
 import { db } from '../db/index.js';
+import { vapidPublicKey, sendPush } from '../lib/webpush.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
-import { str, oneOf, passwordIssue, publicUser, pick, limit, isUuid, normalizePhone } from '../lib/util.js';
+import { str, oneOf, passwordIssue, publicUser, pick, limit, isUuid, normalizePhone, imageUrl } from '../lib/util.js';
 import { authn, audit, notify, isStaff, COOKIE } from './common.js';
 
 const LANGS = ['uz', 'ru', 'en'];
@@ -23,8 +24,7 @@ route('PATCH', '/me', authn, async (ctx) => {
     else throw bad('invalid_birth_date');
   }
   if (b.avatar_url !== undefined) {
-    if (b.avatar_url && !/^https:\/\//.test(b.avatar_url)) throw bad('invalid_avatar_url');
-    patch.avatar_url = b.avatar_url ? String(b.avatar_url).slice(0, 500) : null;
+    try { patch.avatar_url = imageUrl(b.avatar_url); } catch { throw bad('invalid_avatar_url'); }
   }
   if (b.referee_profile !== undefined && ['referee', 'chief_referee'].includes(ctx.user.role)) {
     const p = b.referee_profile || {};
@@ -43,8 +43,46 @@ route('PATCH', '/me', authn, async (ctx) => {
     if (b.settings.region) next.region = { ...(cur.region || {}), ...pick(b.settings.region, ['date_format', 'currency']) };
     patch.settings = next;
   }
+  if (b.district !== undefined || b.address !== undefined) {
+    const st = patch.settings || { ...(ctx.user.settings || {}) };
+    st.location = { ...(st.location || {}), ...(b.district !== undefined ? { district: str(b.district, { max: 80 }) } : {}), ...(b.address !== undefined ? { address: str(b.address, { max: 200 }) } : {}) };
+    patch.settings = st;
+  }
   const [u] = Object.keys(patch).length ? await db.update('users', { id: ctx.user.id }, patch) : [ctx.user];
   return { user: publicUser(u) };
+});
+
+// ---- Rollar: bitta hisob ishtirokchi, tashkilotchi va hakam bo'la oladi; faol rol almashtiriladi ----
+const SWITCHABLE = ['participant', 'organizer', 'referee'];
+route('POST', '/me/roles', authn, async (ctx) => {
+  const role = oneOf(ctx.body.role, SWITCHABLE, 'role');
+  if (!SWITCHABLE.includes(ctx.user.role)) throw forbidden('role_forbidden');
+  const roles = [...new Set([...(ctx.user.settings?.roles || []), ctx.user.role, role])];
+  const [u] = await db.update('users', { id: ctx.user.id }, { role, settings: { ...(ctx.user.settings || {}), roles } });
+  await audit(ctx, 'user.role_add', 'user', ctx.user.id, { before: { role: ctx.user.role }, after: { role, roles } });
+  return { user: publicUser(u) };
+});
+
+route('POST', '/me/role', authn, async (ctx) => {
+  const have = publicUser(ctx.user).roles;
+  const role = oneOf(ctx.body.role, have, 'role');
+  if (role === ctx.user.role) return { user: publicUser(ctx.user) };
+  const [u] = await db.update('users', { id: ctx.user.id }, { role });
+  await audit(ctx, 'user.role_switch', 'user', ctx.user.id, { before: { role: ctx.user.role }, after: { role } });
+  return { user: publicUser(u) };
+});
+
+// ---- Foydalanuvchi qidirish (jamoaga taklif uchun): ism yoki email bo'yicha ----
+route('GET', '/users/search', authn, limit('usearch', 60, 600000), async (ctx) => {
+  const q = String(ctx.query.q || '').trim().toLowerCase();
+  if (q.length < 3) return { items: [] };
+  const exclude = new Set([ctx.user.id]);
+  if (isUuid(ctx.query.team_id)) for (const m of await db.select('team_members', { where: { team_id: ctx.query.team_id } })) exclude.add(m.user_id);
+  const all = await db.select('users', { where: { status: 'active', deleted_at: null }, limit: 3000 });
+  const items = all.filter((u) => !exclude.has(u.id) && SWITCHABLE.includes(u.role))
+    .filter((u) => u.email.toLowerCase() === q || (u.settings?.privacy?.searchable !== false && (`${u.first_name} ${u.last_name}`.toLowerCase().includes(q) || `${u.last_name} ${u.first_name}`.toLowerCase().includes(q))))
+    .slice(0, 8).map((u) => ({ id: u.id, name: `${u.first_name} ${u.last_name}`.trim(), region: u.region || '', avatar_url: u.avatar_url || null, email: u.email.replace(/^(.).*(@.*)$/, '$1***$2') }));
+  return { items };
 });
 
 route('POST', '/me/password', authn, limit('pw', 10, 3600000), async (ctx) => {
@@ -212,3 +250,28 @@ route('POST', '/reports', authn, limit('report', 20, 3600000), async (ctx) => {
 
 route('GET', '/me/reports', authn, async (ctx) => ({ items: await db.select('reports', { where: { reporter_id: ctx.user.id }, order: ['created_at', 'desc'], limit: 100 }) }));
 void conflict;
+
+// ---- Push obunalari ----
+route('GET', '/push/key', async () => ({ key: vapidPublicKey() }));
+route('POST', '/me/push', authn, async (ctx) => {
+  const sub = ctx.body.subscription || {};
+  let host; try { host = new URL(sub.endpoint); } catch { throw bad('invalid_subscription'); }
+  if (host.protocol !== 'https:' || !sub.keys?.p256dh || !sub.keys?.auth) throw bad('invalid_subscription');
+  const u = await db.one('users', { id: ctx.user.id });
+  const list = (u.settings?.push || []).filter((x) => x.endpoint !== sub.endpoint);
+  list.push({ endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) }, ua: String(ctx.req.headers['user-agent'] || '').slice(0, 120), at: new Date().toISOString() });
+  await db.update('users', { id: u.id }, { settings: { ...(u.settings || {}), push: list.slice(-5) } });
+  return { ok: true, devices: Math.min(list.length, 5) };
+});
+route('DELETE', '/me/push', authn, async (ctx) => {
+  const u = await db.one('users', { id: ctx.user.id });
+  const ep = ctx.query.endpoint;
+  await db.update('users', { id: u.id }, { settings: { ...(u.settings || {}), push: (u.settings?.push || []).filter((x) => ep ? x.endpoint !== ep : false) } });
+  return { ok: true };
+});
+route('POST', '/me/push/test', authn, limit('pushtest', 6, 600000), async (ctx) => {
+  const u = await db.one('users', { id: ctx.user.id });
+  if (!(u.settings?.push || []).length) throw bad('push_not_enabled');
+  for (const sub of u.settings.push) await sendPush(sub, { type: 'system.test', data: {}, lang: u.lang || 'uz', url: '/app/notifications' }).catch(() => {});
+  return { ok: true };
+});

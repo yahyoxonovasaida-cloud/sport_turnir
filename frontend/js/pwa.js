@@ -51,3 +51,24 @@ export function watchOnline() {
   };
   window.addEventListener('online', upd); window.addEventListener('offline', upd); upd();
 }
+
+// Yangi versiya chiqqanda eski versiya ishlamaydi: yopib bo'lmaydigan oyna, "Yangilash" bosilmaguncha davom etib bo'lmaydi
+let updShown = false;
+export function showUpdateRequired() {
+  if (updShown) return; updShown = true;
+  const o = document.createElement('div'); o.className = 'update-lock'; o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-modal', 'true');
+  o.innerHTML = `<div class="update-box"><h2>${esc(t('pwa.update_title'))}</h2><p>${esc(t('pwa.update_text'))}</p><button class="btn btn-primary btn-lg" id="upd-now">${esc(t('pwa.update_btn'))}</button></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#upd-now').onclick = async () => {
+    try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch { /* ignore */ }
+    location.reload();
+  };
+}
+export function watchVersion(BUILD) {
+  const check = async () => {
+    try { const r = await fetch('/api/version', { cache: 'no-store' }); const d = await r.json(); if (d.build && d.build !== BUILD) showUpdateRequired(); } catch { /* oflayn */ }
+  };
+  setInterval(check, 5 * 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  check();
+}

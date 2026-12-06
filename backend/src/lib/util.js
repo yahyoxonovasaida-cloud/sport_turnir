@@ -49,7 +49,12 @@ export function passwordIssue(pw) {
 export function publicUser(u) {
   if (!u) return null;
   const { password_hash, failed_logins, locked_until, google_sub, deleted_at, ...rest } = u;
-  return { ...rest, has_password: !!password_hash, google_linked: !!google_sub };
+  const loc = rest.settings?.location || {};
+  const roles = [...new Set([...(Array.isArray(rest.settings?.roles) ? rest.settings.roles : []), rest.role])];
+  const settings = rest.settings ? { ...rest.settings } : rest.settings;
+  const pushDevices = Array.isArray(settings?.push) ? settings.push.map((x) => x.endpoint) : [];
+  if (settings) delete settings.push; // push kalitlari mijozga qaytarilmaydi
+  return { ...rest, settings, push_devices: pushDevices.length, district: loc.district || '', address: loc.address || '', roles, has_password: !!password_hash, google_linked: !!google_sub };
 }
 
 export const isUuid = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s));
@@ -71,3 +76,7 @@ export function normalizePhone(raw) {
   if (!c || digits.length !== c.code.length + c.len) return null;
   return '+' + digits;
 }
+
+// Profil rasmi: https havola yoki brauzerda kichraytirilgan kichik rasm (data URL, ~150 KB gacha)
+export const IMAGE_RE = /^(https:\/\/\S+|data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$/;
+export function imageUrl(v) { if (!v) return null; const s = String(v); if (s.length > 160000 || !IMAGE_RE.test(s)) throw Object.assign(new Error('invalid_image'), { code: 'invalid_image', status: 400 }); return s; }

@@ -1,5 +1,7 @@
 import { t, tr } from './i18n.js';
 import { toast, state } from './core.js';
+import { BUILD } from './version.js';
+import { showUpdateRequired } from './pwa.js';
 
 export class ApiError extends Error {
   constructor(status, code, data) { super(code); this.status = status; this.code = code; this.data = data; }
@@ -14,7 +16,7 @@ export async function api(method, path, body, { silent = false } = {}) {
   try {
     res = await fetch('/api' + path, {
       method, credentials: 'same-origin',
-      headers: { 'X-Requested-With': 'sportturnir', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { 'X-Requested-With': 'sportturnir', 'X-Client-Build': BUILD, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -24,6 +26,7 @@ export async function api(method, path, body, { silent = false } = {}) {
   }
   const ct = res.headers.get('content-type') || '';
   const data = ct.includes('json') ? await res.json().catch(() => ({})) : {};
+  if (res.status === 426) { showUpdateRequired(); throw new ApiError(426, 'update_required', data); }
   if (!res.ok) {
     const err = new ApiError(res.status, data.error || 'generic', data);
     if (res.status === 401 && state.user) onUnauthorized();

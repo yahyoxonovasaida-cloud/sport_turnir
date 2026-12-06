@@ -1,4 +1,5 @@
 import { db } from '../db/index.js';
+import { sendPush } from '../lib/webpush.js';
 import { config } from '../config.js';
 import { verifyJwt } from '../lib/crypto.js';
 import { unauthorized, forbidden, notFound, HttpError } from '../lib/http.js';
@@ -33,6 +34,8 @@ export async function authn(ctx) {
   const a = await loadAuth(ctx);
   if (!a) throw unauthorized();
   ctx.user = a.user; ctx.session = a.session;
+  // Demo Super Admin hisobi faqat ko'rish uchun: o'zgartirish so'rovlari rad etiladi (ochiq demo orqali kirishdan himoya)
+  if (a.user.role === 'superadmin' && a.user.settings?.demo && !['GET', 'HEAD'].includes(ctx.req.method)) throw forbidden('demo_readonly');
 }
 
 export const requireRole = (...roles) => (ctx) => {
@@ -58,6 +61,16 @@ export async function audit(ctx, action, entity, entityId, { before = null, afte
 }
 
 // ---- Bildirishnoma ----
+// Telefon/kompyuterga push (Telegram kabi): foydalanuvchi sozlamalarda yoqgan qurilmalarga yuboriladi
+async function pushTo(u, type, data, important) {
+  const subs = u.settings?.push || [];
+  if (!subs.length || process.env.PUSH === 'off') return;
+  const dead = [];
+  for (const sub of subs) {
+    try { const r = await sendPush(sub, { type, data, lang: u.lang || 'uz', important, url: '/app/notifications' }); if (r.status === 404 || r.status === 410) dead.push(sub.endpoint); } catch { /* tarmoq xatosi — keyingi safar */ }
+  }
+  if (dead.length) await db.update('users', { id: u.id }, { settings: { ...(u.settings || {}), push: subs.filter((x) => !dead.includes(x.endpoint)) } });
+}
 const CATEGORY = { application: 'application', payment: 'payment', competition: 'competition', schedule: 'schedule', match: 'match', result: 'result', security: 'security', message: 'message', team: 'team', moderation: 'moderation' };
 export async function notify(userId, type, data = {}, { important = false } = {}) {
   try {
@@ -67,6 +80,7 @@ export async function notify(userId, type, data = {}, { important = false } = {}
     const mute = u.settings?.notify?.mute || [];
     if (mute.includes(cat) && !important && cat !== 'security') return;
     await db.insert('notifications', { user_id: userId, type, data, important, read: false, archived: false });
+    pushTo(u, type, data, important).catch(() => {});
   } catch (e) { console.error('[notify]', e.message); }
 }
 

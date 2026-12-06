@@ -64,28 +64,30 @@ function detailsFor(code, r, knockout) {
   return { a, b };
 }
 
-route('POST', '/admin/demo/load', ...admin, async (ctx) => {
+export async function loadDemo(ctx = null) {
   const exists = (await db.select('users', { where: { deleted_at: null } })).some((u) => u.email.endsWith(DEMO_DOMAIN));
   if (exists) throw conflict('demo_exists');
   const creds = []; const warnings = []; const report = { competitions: 0, teams: 0, matches: 0, venues: 0 };
   const soft = async (label, fn) => { try { return await fn(); } catch (e) { warnings.push(`${label}: ${e.message}`); return null; } };
   const hash = hashPassword(DEMO_PASSWORD);
   let n = 0;
-  const mkUser = async (key, role, first, last, region) => {
-    n++;
+  const LOCS = [['Toshkent shahri', 'Chilonzor tumani', 'Bunyodkor ko\'chasi 12'], ['Samarqand', 'Samarqand shahri', 'Registon ko\'chasi 5'], ['Buxoro', 'Buxoro shahri', 'Mustaqillik ko\'chasi 21'], ['Namangan', 'Chortoq tumani', 'Navro\'z ko\'chasi 8'], ['Andijon', 'Asaka tumani', 'Bobur ko\'chasi 33'], ["Farg'ona", 'Marg\'ilon shahri', 'Al-Farg\'oniy ko\'chasi 4']];
+  const mkUser = async (key, role, first, last, roles) => {
+    n++; const loc = LOCS[n % LOCS.length];
     const email = `demo.${key}${DEMO_DOMAIN}`;
-    const row = await db.insert('users', { email, password_hash: hash, first_name: first, last_name: last, phone: `+99890${String(1000000 + n * 1117).slice(0, 7)}`, role, status: 'active', email_verified: true, lang: 'uz', settings: { demo: true }, referee_profile: role === 'referee' || role === 'chief_referee' ? { license: `DEMO-${n}`, category: '1', sports: ['chess', 'tennis', 'football', 'volleyball'], experience_years: 4 + n } : {} });
+    const row = await db.insert('users', { email, password_hash: hash, first_name: first, last_name: last, phone: `+99890${String(1000000 + n * 1117).slice(0, 7)}`, role, status: 'active', email_verified: true, lang: 'uz', region: loc[0], settings: { demo: true, location: { district: loc[1], address: loc[2] }, ...(roles ? { roles } : {}) }, referee_profile: role === 'referee' || role === 'chief_referee' ? { license: `DEMO-${n}`, category: '1', sports: ['chess', 'tennis', 'football', 'volleyball'], experience_years: 4 + n } : {} });
     creds.push({ key, role, email });
     return { id: row.id, email, first_name: first, last_name: last };
   };
-  const org = await mkUser('organizer', 'organizer', 'Otabek', 'Ismoilov');
+  await mkUser('superadmin', 'superadmin', 'Demo', 'Super Admin');
+  const org = await mkUser('organizer', 'organizer', 'Otabek', 'Ismoilov', ['organizer', 'participant', 'referee']);
   const org2 = await mkUser('organizer2', 'organizer', 'Shahlo', 'Rahmonova');
   const chief = await mkUser('boshhakam', 'chief_referee', 'Hamid', 'Nazarov');
   const chief2 = await mkUser('boshhakam2', 'chief_referee', 'Nodira', 'Karimova');
   const refs = [await mkUser('hakam', 'referee', 'Zafar', 'Usmonov'), await mkUser('hakam2', 'referee', 'Anvar', 'Sodiqov'), await mkUser('hakam3', 'referee', 'Lola', 'Ahmedova')];
   await mkUser('moderator', 'moderator', 'Gulnora', 'Saidova');
   const players = [];
-  for (let i = 0; i < PLAYERS.length; i++) players.push(await mkUser(`ishtirokchi${i + 1}`, 'participant', PLAYERS[i][0], PLAYERS[i][1]));
+  for (let i = 0; i < PLAYERS.length; i++) players.push(await mkUser(`ishtirokchi${i + 1}`, 'participant', PLAYERS[i][0], PLAYERS[i][1], i === 0 ? ['participant', 'organizer'] : undefined));
 
   // Maydonlar
   const venues = [];
@@ -119,6 +121,7 @@ route('POST', '/admin/demo/load', ...admin, async (ctx) => {
       const t = await db.insert('teams', { name: names[i][0], owner_id: cap.id, sport_id: sp(sportCode)?.id || null, region: names[i][1], invite_code: `D${sportCode.slice(0, 2).toUpperCase()}${i}${Math.floor(r() * 9000 + 1000)}` });
       await db.insert('team_members', { team_id: t.id, user_id: cap.id, role: 'captain', status: 'active' });
       for (let k = 1; k < size; k++) await db.insert('team_members', { team_id: t.id, user_id: players[(startAt + i * size + k) % players.length].id, role: 'member', status: 'active' });
+      if (sportCode === 'football') await db.insert('team_members', { team_id: t.id, user_id: refs[i % refs.length].id, role: 'coach', status: 'active' });
       out.push({ team: t, cap }); report.teams++;
     }
     return out;
@@ -204,9 +207,19 @@ route('POST', '/admin/demo/load', ...admin, async (ctx) => {
   });
   await soft('draft', () => mk(O, { title: 'Shaxmat blitz turniri (qoralama)', desc: 'Demo qoralama.', sport: 'chess', format: 'league', start: 40, days: 1, venue: 7, draft: true }));
 
-  await audit(ctx, 'admin.demo_load', 'system', null, { after: { users: creds.length, ...report } });
+  if (ctx) await audit(ctx, 'admin.demo_load', 'system', null, { after: { users: creds.length, ...report } });
   return { ok: true, password: DEMO_PASSWORD, credentials: creds, report, warnings };
-});
+}
+route('POST', '/admin/demo/load', ...admin, (ctx) => loadDemo(ctx));
+
+// Server birinchi marta ishga tushganda demo ma'lumotlar o'zi paydo bo'ladi (Super Admin qo'lda yuklashi shart emas).
+// Tozalangan bo'lsa (o'chirilgan demo hisoblar qolgan bo'ladi) qayta yuklanmaydi.
+export async function autoDemo() {
+  if (process.env.AUTO_DEMO === 'off') return null;
+  const any = (await db.select('users', {})).some((u) => u.email?.endsWith(DEMO_DOMAIN));
+  if (any) return null;
+  return loadDemo(null);
+}
 
 route('POST', '/admin/demo/clear', ...admin, async (ctx) => {
   const now = new Date().toISOString();

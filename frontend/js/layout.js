@@ -4,13 +4,16 @@ import { t, getLang, setLang, supported } from './i18n.js';
 import { get, post } from './api.js';
 import { navigate } from './router.js';
 import { clearIfLoggedOut } from './applock.js';
+import { isStandalone, isIOS, promptInstall } from './pwa.js';
 
 let layoutKind = null;
 let pollTimer = null;
 export const resetLayout = () => { layoutKind = null; };
 
-const langSwitch = (dark = false) => `<div class="lang ${dark ? 'dark' : ''}" role="group" aria-label="Language">${supported.map((l) => `<button data-lang="${l}" class="${getLang() === l ? 'on' : ''}" aria-pressed="${getLang() === l}">${l.toUpperCase()}</button>`).join('')}</div>`;
-export { langSwitch };
+const LANG_NAMES = { uz: "O'zbekcha", ru: 'Русский', en: 'English' };
+const langSwitch = () => `<label class="lang-sel">${icon('globe', 16)}<select data-langsel aria-label="Language">${supported.map((l) => `<option value="${l}" ${getLang() === l ? 'selected' : ''}>${LANG_NAMES[l] || l.toUpperCase()}</option>`).join('')}</select></label>`;
+const installBtn = () => (isStandalone() ? '' : `<button type="button" class="btn btn-light btn-sm install-btn" data-install title="${esc(t('pwa.get_app'))}">${icon('download', 16)}<span>${t('pwa.get_app')}</span></button>`);
+export { langSwitch, installBtn };
 
 export async function changeLang(l) {
   await setLang(l);
@@ -19,13 +22,18 @@ export async function changeLang(l) {
   window.dispatchEvent(new Event('st:rerender'));
 }
 
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-lang]');
-  if (b) { changeLang(b.dataset.lang); }
+document.addEventListener('change', (e) => { const sel = e.target.closest('[data-langsel]'); if (sel) changeLang(sel.value); });
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest('[data-install]')) return;
+  const r = await promptInstall();
+  if (r === 'prompted') return;
+  const { modal } = await import('./core.js');
+  const steps = r === 'ios' ? [t('pwa.ios1'), t('pwa.ios2'), t('pwa.ios3')] : [t('pwa.manual')];
+  modal({ title: t('pwa.install'), body: `<p class="muted">${t('pwa.install_text')}</p><ol class="how">${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`, actions: [{ label: t('common.close') || 'OK' }] });
 });
 
 export const MENUS = {
-  participant: [['home', '/app', 'nav.dashboard'], ['trophy', '/competitions', 'nav.competitions'], ['list', '/app/applications', 'nav.applications'], ['users', '/app/teams', 'nav.teams'], ['calendar', '/app/matches', 'nav.matches'], ['chart', '/app/stats', 'nav.stats'], ['chat', '/app/messages', 'nav.messages'], ['bell', '/app/notifications', 'nav.notifications'], ['settings', '/app/settings', 'nav.settings'], ['help', '/app/help', 'nav.help']],
+  participant: [['home', '/app', 'nav.dashboard'], ['trophy', '/competitions', 'nav.competitions'], ['list', '/app/applications', 'nav.applications'], ['users', '/app/teams', 'nav.teams'], ['calendar', '/app/matches', 'nav.matches'], ['chart', '/rankings', 'nav.rankings'], ['chart', '/app/stats', 'nav.stats'], ['chat', '/app/messages', 'nav.messages'], ['bell', '/app/notifications', 'nav.notifications'], ['settings', '/app/settings', 'nav.settings'], ['help', '/app/help', 'nav.help']],
   organizer: [['home', '/app', 'nav.dashboard'], ['trophy', '/app/my-competitions', 'nav.my_competitions'], ['plus', '/app/competition/new', 'nav.new_competition'], ['flag', '/app/appeals', 'nav.appeals'], ['map', '/app/venues', 'nav.venues'], ['chat', '/app/messages', 'nav.messages'], ['bell', '/app/notifications', 'nav.notifications'], ['settings', '/app/settings', 'nav.settings'], ['help', '/app/help', 'nav.help']],
   chief_referee: [['home', '/app', 'nav.dashboard'], ['trophy', '/app/chief-competitions', 'nav.chief_competitions'], ['flag', '/app/chief-appeals', 'nav.appeals'], ['chart', '/app/chief-reports', 'nav.chief_reports'], ['calendar', '/app/referee-matches', 'nav.my_matches'], ['chat', '/app/messages', 'nav.messages'], ['bell', '/app/notifications', 'nav.notifications'], ['settings', '/app/settings', 'nav.settings'], ['help', '/app/help', 'nav.help']],
   referee: [['home', '/app', 'nav.dashboard'], ['calendar', '/app/referee-matches', 'nav.my_matches'], ['chat', '/app/messages', 'nav.messages'], ['bell', '/app/notifications', 'nav.notifications'], ['settings', '/app/settings', 'nav.settings'], ['help', '/app/help', 'nav.help']],
@@ -33,8 +41,20 @@ export const MENUS = {
   superadmin: [['home', '/app', 'nav.dashboard'], ['users', '/app/admin/users', 'nav.users'], ['trophy', '/app/admin/competitions', 'nav.competitions'], ['shield', '/app/moderation', 'nav.moderation'], ['money', '/app/admin/payments', 'nav.payments'], ['list', '/app/admin/audit', 'nav.audit'], ['star', '/app/admin/sports', 'nav.sports'], ['map', '/app/venues', 'nav.venues'], ['settings', '/app/admin/system', 'nav.system'], ['chat', '/app/messages', 'nav.messages'], ['bell', '/app/notifications', 'nav.notifications'], ['settings', '/app/settings', 'nav.settings'], ['help', '/app/help', 'nav.help']],
 };
 
+// Telefon pastki menyusi: har bir rolda 5 ta asosiy bo'lim (birinchisi — bosh sahifa, oxirgisi — sozlamalar)
+const BOTTOM = {
+  participant: [['home', '/app', 'nav.home'], ['trophy', '/competitions', 'nav.competitions'], ['users', '/app/teams', 'nav.teams'], ['calendar', '/app/matches', 'nav.matches'], ['settings', '/app/settings', 'nav.settings']],
+  organizer: [['home', '/app', 'nav.home'], ['trophy', '/app/my-competitions', 'nav.my_competitions'], ['plus', '/app/competition/new', 'nav.new'], ['chat', '/app/messages', 'nav.messages'], ['settings', '/app/settings', 'nav.settings']],
+  chief_referee: [['home', '/app', 'nav.home'], ['trophy', '/app/chief-competitions', 'nav.competitions'], ['calendar', '/app/referee-matches', 'nav.matches'], ['flag', '/app/chief-appeals', 'nav.appeals'], ['settings', '/app/settings', 'nav.settings']],
+  referee: [['home', '/app', 'nav.home'], ['calendar', '/app/referee-matches', 'nav.matches'], ['chat', '/app/messages', 'nav.messages'], ['bell', '/app/notifications', 'nav.notifications'], ['settings', '/app/settings', 'nav.settings']],
+  moderator: [['home', '/app', 'nav.home'], ['shield', '/app/moderation', 'nav.moderation'], ['trophy', '/app/moderation/competitions', 'nav.competitions'], ['chat', '/app/messages', 'nav.messages'], ['settings', '/app/settings', 'nav.settings']],
+  superadmin: [['home', '/app', 'nav.home'], ['users', '/app/admin/users', 'nav.users'], ['trophy', '/app/admin/competitions', 'nav.competitions'], ['shield', '/app/moderation', 'nav.moderation'], ['settings', '/app/settings', 'nav.settings']],
+};
+
 // ---------- Ommaviy qobiq ----------
 export function mountPublic(active = '') {
+  // Tizimga kirgan foydalanuvchi uchun ommaviy sahifalar (musobaqalar, reyting, jamoalar...) kabinet ichida, yon menyu bilan ochiladi
+  if (state.user && !['/', '/about', '/contact'].includes(active)) return mountApp(active);
   if (layoutKind !== 'public') {
     layoutKind = 'public';
     const u = state.user;
@@ -43,7 +63,7 @@ export function mountPublic(active = '') {
       <header class="pub-nav" id="pubnav"><div class="in">${logo()}
         <button class="burger" id="burger" aria-label="Menu" aria-expanded="false">${icon('menu', 26)}</button>
         <div class="panel"><nav aria-label="Main">${links.map(([h, k]) => `<a href="${h}" data-link data-nav="${h}">${t(k)}</a>`).join('')}</nav>
-          <div class="right-actions flex">${langSwitch()}${u ? `<a class="btn btn-primary btn-sm" href="/app" data-link>${icon('home', 16)} ${t('nav.cabinet')}</a>` : `<a class="btn btn-light btn-sm" href="/login" data-link>${t('auth.login')}</a><a class="btn btn-primary btn-sm" href="/register" data-link>${t('auth.register')}</a>`}</div></div>
+          <div class="right-actions flex">${installBtn()}${langSwitch()}${u ? `<a class="btn btn-primary btn-sm" href="/app" data-link>${icon('home', 16)} ${t('nav.cabinet')}</a>` : `<a class="btn btn-light btn-sm" href="/login" data-link>${t('auth.login')}</a><a class="btn btn-primary btn-sm" href="/register" data-link>${t('auth.register')}</a>`}</div></div>
       </div></header>
       <main id="view"></main>
       <footer class="foot"><div class="wrap"><div class="grid g4">
@@ -60,53 +80,85 @@ export function mountPublic(active = '') {
 }
 
 // ---------- Dashboard qobig'i ----------
+const SWITCHABLE = ['participant', 'organizer', 'referee'];
+function rolesHtml(u) {
+  if (!SWITCHABLE.includes(u.role)) return '';
+  const have = u.roles || [u.role]; const add = SWITCHABLE.filter((r) => !have.includes(r));
+  return `<div class="menu-sec">${t('role.switch')}</div>${have.map((r) => `<button data-role="${r}" class="${r === u.role ? 'on' : ''}">${icon(r === u.role ? 'check' : 'user', 18)} ${t('role.' + r)}</button>`).join('')}${add.map((r) => `<button data-addrole="${r}">${icon('plus', 18)} ${t('role.add_' + r)}</button>`).join('')}<hr>`;
+}
+async function changeRole(kind, role) {
+  try {
+    const r = await post(kind === 'add' ? '/me/roles' : '/me/role', { role });
+    state.user = r.user; resetLayout(); navigate('/app', { replace: true }); window.dispatchEvent(new Event('st:rerender'));
+  } catch { /* xato api.js tomonidan ko'rsatiladi */ }
+}
+
 export function mountApp(active = '/app') {
   const u = state.user;
   if (layoutKind !== 'app') {
     layoutKind = 'app';
     const menu = MENUS[u.role] || MENUS.participant;
-    const fabTo = { organizer: '/app/competition/new', participant: '/competitions' }[u.role] || '';
-    const bottom = menu.filter(([, p]) => !['/app/help', '/app/settings'].includes(p)).slice(0, fabTo ? 3 : 4);
+    const bottom = BOTTOM[u.role] || BOTTOM.participant;
     $('#app').innerHTML = `
       <div class="shell">
         <aside class="sidebar" id="sidebar" aria-label="Menu">${logo(true)}
           <div class="sb-user"><span class="avatar" style="width:38px;height:38px;font-size:.85rem">${u.avatar_url ? `<img src="${esc(u.avatar_url)}" alt="">` : initials(u)}</span><div><b>${esc(fullName(u))}</b><small>${t('role.' + u.role)}</small></div></div>
           <div class="nav-sep">${t('nav.menu')}</div>
           ${menu.map(([ic, p, k]) => `<a class="nav-i" href="${p}" data-link data-nav="${p}">${icon(ic, 20)}<span>${t(k)}</span>${p === '/app/notifications' ? '<span class="cnt hide" data-unread></span>' : ''}</a>`).join('')}
-          <div style="margin-top:auto;padding:.8rem .4rem 0">${langSwitch(true)}</div>
-          <button class="nav-i" id="logout-btn" style="background:none;border:0;cursor:pointer;width:100%;font-family:inherit">${icon('logout', 20)}<span>${t('auth.logout')}</span></button>
+          <button class="nav-i" id="logout-btn" style="margin-top:auto;background:none;border:0;cursor:pointer;width:100%;font-family:inherit">${icon('logout', 20)}<span>${t('auth.logout')}</span></button>
         </aside>
         <div class="main">
           <header class="topbar">
             <button class="icon-btn menu-btn hide" id="menu-btn" aria-label="Menu">${icon('menu', 24)}</button>
             <div class="search">${icon('search', 18)}<input id="gsearch" type="search" placeholder="${esc(t('search.placeholder'))}" autocomplete="off" aria-label="${esc(t('search.placeholder'))}"><div id="gresults" class="search-res hide"></div></div>
             <div class="grow"></div>
+            ${installBtn()}${langSwitch()}
             <a class="icon-btn" href="/app/notifications" data-link aria-label="${t('nav.notifications')}">${icon('bell', 22)}<span class="dot hide" data-unread></span></a>
             <div style="position:relative"><button class="icon-btn who" id="user-btn" aria-haspopup="true" aria-label="${t('nav.profile')}"><span class="who-t"><b>${esc(u.first_name || '')}</b><small>${t('role.' + u.role)}</small></span><span class="avatar" style="width:36px;height:36px;font-size:.85rem">${u.avatar_url ? `<img src="${esc(u.avatar_url)}" alt="">` : initials(u)}</span></button>
               <div class="menu hide" id="user-menu"><div style="padding:.6rem .8rem"><b>${esc(fullName(u))}</b><div class="small muted">${esc(u.email)}</div><span class="badge b-green" style="margin-top:.3rem">${t('role.' + u.role)}</span></div>
-                <a href="/app/settings" data-link>${icon('settings', 18)} ${t('nav.settings')}</a><a href="/" data-link>${icon('globe', 18)} ${t('nav.public_site')}</a><button id="logout-btn2">${icon('logout', 18)} ${t('auth.logout')}</button></div></div>
+                ${rolesHtml(u)}<a href="/app/settings" data-link>${icon('settings', 18)} ${t('nav.settings')}</a><a href="/" data-link>${icon('globe', 18)} ${t('nav.public_site')}</a><button id="logout-btn2">${icon('logout', 18)} ${t('auth.logout')}</button></div></div>
           </header>
+          <div id="tip-slot"></div>
           <div class="content" id="view"></div>
         </div>
       </div>
-      <nav class="bottom-nav" aria-label="Quick">${bottom.map(([ic, p, k], i) => (i === 2 && fabTo ? `<a class="fab" href="${fabTo}" data-link aria-label="${t('nav.new')}">${icon('plus', 26)}</a>` : '') + `<a href="${p}" data-link data-nav="${p}">${icon(ic, 22)}<span>${t(k)}</span>${p === '/app/notifications' ? '<span class="cnt hide" data-unread></span>' : ''}</a>`).join('')}<button id="more-btn">${icon('menu', 22)}<span>${t('nav.more')}</span></button></nav>`;
+      <nav class="bottom-nav" aria-label="Quick">${bottom.map(([ic, p, k]) => `<a href="${p}" data-link data-nav="${p}">${icon(ic, 22)}<span>${t(k)}</span>${p === '/app/notifications' ? '<span class="cnt hide" data-unread></span>' : ''}</a>`).join('')}</nav>`;
     wireShell();
     paintUnread();
   }
+  paintTip(active);
   $$('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === active));
   $('#sidebar')?.classList.remove('open'); $('.scrim')?.remove();
   const view = $('#view'); view.onclick = null; view.onsubmit = null; return view;
 }
 
+// Yangi foydalanuvchilar uchun tushuntirish: bitta hisob — bir nechta rol, jamoa, sardor va murabbiy (bir marta ko'rsatiladi)
+function paintTip(active) {
+  const slot = $('#tip-slot'); if (!slot) return;
+  const u = state.user; const key = `st_tip_roles_${u.id}`;
+  let seen = false; try { seen = !!localStorage.getItem(key); } catch { /* ignore */ }
+  if (active !== '/app' || seen || !SWITCHABLE.includes(u.role)) { slot.innerHTML = ''; return; }
+  slot.innerHTML = `<div class="tip-card"><div class="tip-ico">${icon('info', 22)}</div><div class="grow"><b>${t('tip.roles_title')}</b><p>${t('tip.roles_text')}</p>
+    <ul><li>${t('tip.roles_1')}</li><li>${t('tip.roles_2')}</li><li>${t('tip.roles_3')}</li></ul>
+    <div class="flex" style="gap:.5rem;flex-wrap:wrap"><button class="btn btn-primary btn-sm" id="tip-roles">${t('tip.open_roles')}</button><a class="btn btn-light btn-sm" href="/app/help#r-${u.role}" data-link>${t('tip.more')}</a><button class="btn btn-ghost btn-sm" id="tip-ok">${t('tip.ok')}</button></div></div></div>`;
+  $('#tip-ok').onclick = () => { try { localStorage.setItem(key, '1'); } catch { /* ignore */ } slot.innerHTML = ''; };
+  $('#tip-roles').onclick = () => { $('#user-menu')?.classList.remove('hide'); $('#user-menu')?.scrollIntoView({ block: 'nearest' }); };
+}
+
 function wireShell() {
   const sb = $('#sidebar');
   const open = () => { sb.classList.add('open'); const s = document.createElement('div'); s.className = 'scrim'; s.onclick = () => { sb.classList.remove('open'); s.remove(); }; document.body.appendChild(s); };
-  $('#menu-btn').onclick = open; $('#more-btn').onclick = open;
+  $('#menu-btn').onclick = open;
   sb.addEventListener('click', (e) => { if (e.target.closest('a')) { sb.classList.remove('open'); $('.scrim')?.remove(); } });
   const menu = $('#user-menu');
   $('#user-btn').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('hide'); };
   document.addEventListener('click', (e) => { if (!e.target.closest('#user-menu')) menu?.classList.add('hide'); if (!e.target.closest('.search')) $('#gresults')?.classList.add('hide'); });
-  menu.addEventListener('click', (e) => { if (e.target.closest('a')) menu.classList.add('hide'); });
+  menu.addEventListener('click', (e) => {
+    const rb = e.target.closest('[data-role]'), ab = e.target.closest('[data-addrole]');
+    if (rb) { menu.classList.add('hide'); changeRole('switch', rb.dataset.role); }
+    else if (ab) { menu.classList.add('hide'); changeRole('add', ab.dataset.addrole); }
+    else if (e.target.closest('a')) menu.classList.add('hide');
+  });
   $('#logout-btn').onclick = logout; $('#logout-btn2').onclick = logout;
   const input = $('#gsearch'), res = $('#gresults');
   input.addEventListener('input', debounce(async () => {

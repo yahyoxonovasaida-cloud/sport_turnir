@@ -338,3 +338,40 @@ input.score { width: 84px; text-align: center; font-size: 1.4rem; font-weight: 8
 .dt-btn { flex: none; width: 44px; height: 44px; border: 1.5px solid var(--border); background: #fff; border-radius: 12px; color: var(--green-d); display: grid; place-items: center; cursor: pointer; } .dt-btn:hover { background: var(--green-l); }
 .dt-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 .dt-wrap .bad { border-color: var(--red); }
+.menu .menu-sec { padding: .5rem .8rem .2rem; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); } .menu button.on { color: var(--green-d); font-weight: 700; } .menu hr { border: 0; border-top: 1px solid var(--border); margin: .3rem 0; }
+.team-card .avatar img, .avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.content > .wrap { max-width: 100%; padding-left: 0; padding-right: 0; } .content > .wrap.section { padding-top: 0; }
+
+/* ---- Til select va o'rnatish tugmasi ---- */
+.lang-sel { display: inline-flex; align-items: center; gap: .35rem; height: 38px; padding: 0 .55rem; border: 1.5px solid var(--border); border-radius: 10px; background: #fff; color: var(--muted); }
+.lang-sel select { border: 0; background: transparent; font: 600 .82rem var(--font); color: var(--ink, #0f172a); padding: 0 .1rem; height: 100%; cursor: pointer; outline: none; min-height: 0; width: auto; }
+.pub-nav .lang-sel { background: rgba(255,255,255,.95); }
+.install-btn { white-space: nowrap; }
+.topbar .install-btn { height: 38px; }
+.bottom-nav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* OTP oynasi kompyuterda katta va qulay */
+.auth.auth-center .auth-box:has(.otp) { width: min(600px, 100%); padding: 2.4rem 2.6rem 2.6rem; }
+.auth-box .otp { gap: .8rem; margin: 1.8rem 0; } .auth-box .otp input { width: 68px; height: 82px; font-size: 2.1rem; border-radius: 16px; }
+.mail-ico { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto 1rem; border-radius: 50%; background: #ecfdf5; color: var(--green-d); }
+.mail-ico svg { width: 34px; height: 34px; }
+@media (max-width: 640px) {
+  .auth-box .otp { gap: .4rem; } .auth-box .otp input { width: 44px; height: 56px; font-size: 1.5rem; }
+  .auth.auth-center .auth-box:has(.otp) { padding: 1.4rem 1rem 1.6rem; }
+  .topbar { gap: .4rem; } .install-btn span { display: none; } .install-btn { width: 38px; padding: 0; justify-content: center; }
+  .lang-sel { padding: 0 .35rem; } .lang-sel svg { display: none; } .lang-sel select { font-size: .78rem; }
+  .bottom-nav a { font-size: .66rem; } .bottom-nav a span { font-size: .66rem; }
+}
+/* Katta ekranlar: kontent markazlashadi va chekka bo'shliqlar muvozanatli */
+.content { width: 100%; max-width: 1480px; margin: 0 auto; }
+.dash-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; margin-top: 1.2rem; } .dash-grid > section { min-width: 0; }
+@media (max-width: 1100px) { .dash-grid { grid-template-columns: 1fr; } }
+.mini-list { display: grid; gap: .1rem; } .mini-list a, .mini-list .row-i { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .65rem .4rem; border-radius: 10px; color: inherit; text-decoration: none; } .mini-list a:hover { background: var(--soft); }
+.mini-list small { color: var(--muted); }
+
+.update-lock { position: fixed; inset: 0; z-index: 99999; background: rgba(6,32,26,.92); display: grid; place-items: center; padding: 1.5rem; }
+.update-box { background: #fff; border-radius: 22px; padding: 2.2rem 2rem; max-width: 460px; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.4); } .update-box h2 { margin: 0 0 .6rem; } .update-box p { color: var(--muted); margin: 0 0 1.4rem; }
+
+.tip-card { display: flex; gap: 1rem; margin: 1rem 1.4rem 0; padding: 1rem 1.2rem; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 16px; max-width: 1480px; } .tip-card p { margin: .2rem 0 .4rem; color: #065f46; } .tip-card ul { margin: 0 0 .7rem; padding-left: 1.1rem; color: #065f46; font-size: .92rem; } .tip-card li { margin: .15rem 0; } .tip-ico { color: var(--green-d); flex: none; }
+@media (max-width: 900px) { .tip-card { margin: .8rem 1rem 0; } }
+.role-pick i { display: grid; place-items: center; margin-bottom: .2rem; font-style: normal; }
+@media (max-width: 640px) { .tip-card ul { display: none; } .tip-card { padding: .8rem; } }

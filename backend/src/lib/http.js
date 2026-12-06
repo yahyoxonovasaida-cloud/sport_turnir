@@ -1,7 +1,11 @@
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { config } from '../config.js';
+import { computeBuild } from './build.js';
+
+export let BUILD = '0';
 
 export class HttpError extends Error {
   constructor(status, code, extra) { super(code); this.status = status; this.code = code; this.extra = extra; }
@@ -82,6 +86,7 @@ const SECURITY_HEADERS = {
 async function serveStatic(req, res, frontendDir) {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p.includes('..')) { res.writeHead(400); return res.end(); }
+  if (p === '/js/version.js') { res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-store', ...SECURITY_HEADERS }); return res.end(`export const BUILD = '${BUILD}';\n`); }
   let file = path.join(frontendDir, p);
   let st = await stat(file).catch(() => null);
   if (st?.isDirectory()) { file = path.join(file, 'index.html'); st = await stat(file).catch(() => null); }
@@ -90,13 +95,20 @@ async function serveStatic(req, res, frontendDir) {
     file = path.join(frontendDir, 'index.html'); // SPA fallback
   }
   const ext = path.extname(file);
-  const noCache = ['.html', '.webmanifest'].includes(ext) || file.endsWith('sw.js');
+  const revalidate = ['.html', '.webmanifest', '.js', '.css', '.json'].includes(ext);
   const data = await readFile(file);
-  res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': noCache ? 'no-cache' : 'public, max-age=3600', ...SECURITY_HEADERS });
+  const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': revalidate ? 'no-cache' : 'public, max-age=3600', ...SECURITY_HEADERS };
+  if (revalidate) {
+    const etag = '"' + createHash('sha1').update(data).digest('hex').slice(0, 16) + '"';
+    headers.ETag = etag;
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
+  }
+  res.writeHead(200, headers);
   res.end(data);
 }
 
 export function createServer({ frontendDir }) {
+  BUILD = computeBuild(frontendDir);
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     try {
@@ -111,6 +123,9 @@ export function createServer({ frontendDir }) {
         body: {},
       };
       for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+      res.setHeader('X-App-Build', BUILD);
+      const cb = req.headers['x-client-build'];
+      if (cb && cb !== BUILD && url.pathname !== '/api/version') throw new HttpError(426, 'update_required', { build: BUILD });
       const pathname = url.pathname.replace(/^\/api/, '') || '/';
       let matched = null;
       let pathMatched = false;

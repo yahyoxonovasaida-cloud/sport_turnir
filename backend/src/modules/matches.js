@@ -44,9 +44,13 @@ route('GET', '/matches/:id', optionalAuth, async (ctx) => {
 // ---------- Hakam ----------
 const published = (m) => m.published !== false;
 
-route('GET', '/referee/matches', authn, strictRole('referee', 'superadmin'), async (ctx) => {
-  const where = ctx.user.role === 'superadmin' ? {} : { referee_id: ctx.user.id };
-  const ms = await db.select('matches', { where, order: ['start_at', 'asc'], limit: 300 });
+route('GET', '/referee/matches', authn, strictRole('referee', 'chief_referee', 'superadmin'), async (ctx) => {
+  let ms;
+  if (ctx.user.role === 'chief_referee') {
+    // Bosh hakam: o'zi boshqaradigan musobaqalarning barcha o'yinlari + o'zi hakam bo'lganlari
+    const comps = new Set((await db.select('competitions', { where: { chief_referee_id: ctx.user.id, deleted_at: null } })).map((c) => c.id));
+    ms = (await db.select('matches', { order: ['start_at', 'asc'], limit: 1000 })).filter((m) => comps.has(m.competition_id) || m.referee_id === ctx.user.id);
+  } else ms = await db.select('matches', { where: ctx.user.role === 'superadmin' ? {} : { referee_id: ctx.user.id }, order: ['start_at', 'asc'], limit: 300 });
   return { items: await decorate(ms.filter((m) => m.status !== 'cancelled' && published(m))) };
 });
 

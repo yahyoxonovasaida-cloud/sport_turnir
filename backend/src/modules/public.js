@@ -1,10 +1,11 @@
-import { route, bad, notFound, forbidden } from '../lib/http.js';
+import { route, bad, notFound, forbidden, BUILD } from '../lib/http.js';
 import { db } from '../db/index.js';
 import { config } from '../config.js';
 import { str, num, isUuid, pick, limit } from '../lib/util.js';
 import { mailerStatus } from '../lib/mailer.js';
 import { authn, optionalAuth, requireRole, audit, getSports, PUBLIC_STATUSES, publicCompetition } from './common.js';
 
+route('GET', '/version', async () => ({ build: BUILD }));
 route('GET', '/health', async () => ({ ok: true, db: db.mode, time: new Date().toISOString() }));
 
 route('GET', '/config', async () => ({
@@ -15,7 +16,7 @@ route('GET', '/config', async () => ({
     require_review: config.requireReview,
     online_payments: false,   // provayder ulanmagan — frontend buni ochiq ko'rsatadi
     e_signature: false,
-    web_push: false,
+    web_push: process.env.PUSH !== 'off',
     dev_otp: config.allowDevOtp && !mailerStatus().configured,
   },
 }));

@@ -3,6 +3,7 @@ import { t, tr, getLang } from '../i18n.js';
 import { get, post, ApiError } from '../api.js';
 import { navigate } from '../router.js';
 import { mountPublic } from '../layout.js';
+import { ensureProfile, avatar } from '../profile.js';
 import { sportIco, compCard, matchRow, standingsTable, bracket, gradFor, championsBlock, rankingTable, swissInfo } from '../components.js';
 import { promptInstall, isStandalone } from '../pwa.js';
 
@@ -153,6 +154,7 @@ export async function competitionView(ctx) {
 
 async function applyFlow(c, code) {
   if (!state.user) { sessionStorage.setItem('st_redirect', `/competitions/${c.id}`); toast(t('comp.login_first'), 'warn'); return navigate('/login'); }
+  if (!(await ensureProfile())) return;
   const entry = c.category?.entry || 'team';
   let teamsHtml = '';
   if (entry === 'team') {
@@ -190,7 +192,7 @@ export async function teamsPublicView() {
   const v = mountPublic('/teams');
   v.innerHTML = `<div class="wrap section"><div class="page-head"><h1>${t('nav.teams')}</h1></div><div id="tl">${spinner()}</div></div>`;
   const d = await get('/teams', { silent: true });
-  $('#tl').innerHTML = d.items.length ? `<div class="grid auto">${d.items.map((x) => `<div class="card flex"><span class="avatar">${esc(x.name[0])}</span><div class="grow"><b>${esc(x.name)}</b><div class="small muted">${esc(x.region || '')} · ${x.members} ${t('teams.members')}</div></div>${x.sport ? `<span class="badge">${esc(state.sports.find((s) => s.code === x.sport)?.icon || '')}</span>` : ''}</div>`).join('')}</div>` : empty(t('teams.none_public'), '👥');
+  $('#tl').innerHTML = d.items.length ? `<div class="grid auto">${d.items.map((x) => `<div class="card flex">${avatar(x.name, x.logo_url, 48)}<div class="grow"><b>${esc(x.name)}</b><div class="small muted">${esc(x.region || '')} · ${x.members} ${t('teams.members')}</div></div>${x.sport ? sportIco({ code: x.sport }, 30) : ''}</div>`).join('')}</div>` : empty(t('teams.none_public'), '👥');
 }
 
 // ---------- Xarita ----------

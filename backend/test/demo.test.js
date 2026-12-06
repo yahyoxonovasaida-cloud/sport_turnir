@@ -30,6 +30,7 @@ async function admin() {
   return c;
 }
 
+const DEMO_PASSWORD = 'Demo12345';
 test('demo: yuklash, ma\'lumotlar, demo-login va tozalash', async () => {
   const anon = client();
   assert.equal((await anon.post('/admin/demo/load')).status, 401);
@@ -48,11 +49,13 @@ test('demo: yuklash, ma\'lumotlar, demo-login va tozalash', async () => {
   assert.ok((await anon.get('/teams')).data.items.length >= 12);
   assert.ok((await anon.get('/venues')).data.items.length >= 6);
   assert.ok((await anon.get('/results/recent')).data.items.length >= 5);
-  // bir bosishda kirish
-  const acc = (await anon.get('/auth/demo-accounts')).data.items; assert.equal(acc.length, 5);
-  const d = client(); assert.equal((await d.post('/auth/demo-login', { key: 'hakam' })).status, 200);
-  assert.equal((await d.get('/auth/me')).data.user.role, 'referee');
-  assert.equal((await client().post('/auth/demo-login', { key: 'superadmin' })).status, 400);
+  // login sahifasidagi demo tugmalar: har bir rol (Super Admin ham) email/parol bilan kiradi
+  const acc = (await anon.get('/auth/demo-accounts')).data.items; assert.equal(acc.length, 6);
+  const roles = {};
+  for (const x of acc) { const d = client(); assert.equal((await d.post('/auth/login', { email: x.email, password: x.password })).status, 200, x.key); roles[x.key] = (await d.get('/auth/me')).data.user.role; if (x.key === 'superadmin') { assert.equal((await d.post('/admin/demo/clear')).data.error, 'demo_readonly'); assert.equal((await d.get('/admin/kpis')).status, 200); } }
+  assert.deepEqual(roles, { superadmin: 'superadmin', organizer: 'organizer', boshhakam: 'chief_referee', hakam: 'referee', moderator: 'moderator', ishtirokchi1: 'participant' });
+  const p1 = client(); await p1.post('/auth/login', { email: acc.find((x) => x.key === 'ishtirokchi1').email, password: DEMO_PASSWORD });
+  assert.deepEqual([...(await p1.get('/auth/me')).data.user.roles].sort(), ['organizer', 'participant']);
   assert.equal((await a.post('/admin/demo/clear')).status, 200);
   assert.equal((await anon.get('/auth/demo-accounts')).data.items.length, 0);
   assert.equal((await client().post('/auth/login', { email: org.email, password: r.data.password })).status, 400);

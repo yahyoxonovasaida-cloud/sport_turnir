@@ -78,7 +78,7 @@ function countdown(el, secs, onDone) {
 }
 
 function otpScreen({ email, devOtp, resendIn = 60, purpose = 'register', onVerified, extraHtml = '', verify }) {
-  authPage(`<div class="mail-ico" aria-hidden="true">✉️</div><h1 class="center">${t('auth.verify_title')}</h1><p class="muted center">${t('auth.verify_text', { email: esc(email) })}</p>
+  authPage(`<div class="mail-ico" aria-hidden="true">${icon('mail', 34)}</div><h1 class="center">${t('auth.verify_title')}</h1><p class="muted center">${t('auth.verify_text', { email: esc(email) })}</p>
     ${devOtp && state.config?.features?.dev_otp ? `<div class="alert a-warn" id="dev-otp">${icon('info', 18)}<div><b>${t('auth.dev_otp')}</b>: <code style="font-size:1.1rem">${esc(devOtp)}</code><div class="small">${t('auth.dev_otp_note')}</div></div></div>` : ''}
     <div id="otp-wrap">${otpHtml()}</div>${extraHtml}
     <div class="center"><span class="muted small" id="cd"></span> <button class="btn btn-ghost btn-sm hide" id="resend">${t('auth.resend')}</button></div>
@@ -122,7 +122,13 @@ export function loginView() {
   get('/auth/demo-accounts', { silent: true }).then((r) => {
     if (!r.items?.length || !$('#demo-slot')) return;
     $('#demo-slot').innerHTML = `<div class="divider">${t('demo.login')}</div><div class="demo-grid">${r.items.map((a) => `<button type="button" class="btn btn-ghost btn-sm" data-demo="${a.key}">${t('role.' + a.role)}</button>`).join('')}</div><p class="muted small center" style="margin-top:.5rem">${t('demo.login_hint')}</p>`;
-    $$('[data-demo]').forEach((b) => b.onclick = async () => { busy(b, true); try { afterLogin((await post('/auth/demo-login', { key: b.dataset.demo }, { silent: true })).user); } catch (err) { busy(b, false); toast(err.text, 'err'); } });
+    $$('[data-demo]').forEach((b) => b.onclick = async () => {
+      // Maydonlar to'ldiriladi (foydalanuvchi ko'radi) va oddiy kirish formasi orqali kiriladi
+      const a = r.items.find((x) => x.key === b.dataset.demo);
+      $$('.tabs button')[0]?.click();
+      $('#email').value = a.email; $('[name=password]', form).value = a.password;
+      form.requestSubmit();
+    });
   }).catch(() => {});
   const form = $('#f'); let mode = 'email';
   $$('.tabs button').forEach((b) => b.onclick = () => { mode = b.dataset.m; $$('.tabs button').forEach((x) => x.classList.toggle('on', x === b)); $('#f-email').classList.toggle('hide', mode !== 'email'); $('#f-phone').classList.toggle('hide', mode !== 'phone'); });
@@ -157,7 +163,8 @@ function googleComplete(credential, profile) {
 const formData = (form) => { const d = Object.fromEntries(new FormData(form)); d.consent_terms = !!d.consent_terms; d.consent_privacy = !!d.consent_privacy; return d; };
 const consents = () => `<label class="check" style="margin-bottom:.6rem"><input type="checkbox" name="consent_terms" required> <span>${t('auth.agree_terms')} <a href="/about#terms" data-link target="_blank">${t('auth.terms')}</a></span></label><label class="check" style="margin-bottom:1rem"><input type="checkbox" name="consent_privacy" required> <span>${t('auth.agree_privacy')} <a href="/about#privacy" data-link target="_blank">${t('auth.privacy')}</a></span></label>`;
 const roleAndFields = (p = {}) => `<div class="role-pick" role="radiogroup" aria-label="${t('auth.i_am')}">
-    ${[['participant', '🏃'], ['organizer', '🏆'], ['referee', '🏁']].map(([r, ic], i) => `<label><input type="radio" name="role" value="${r}" ${i === 0 ? 'checked' : ''}><span><i>${ic}</i>${t('role.' + r)}</span></label>`).join('')}</div>
+    ${[['participant', 'user'], ['organizer', 'trophy'], ['referee', 'flag']].map(([r, ic], i) => `<label><input type="radio" name="role" value="${r}" ${i === 0 ? 'checked' : ''}><span><i>${icon(ic, 22)}</i>${t('role.' + r)}</span></label>`).join('')}</div>
+  <p class="hint" style="margin:-.2rem 0 1rem">${t('auth.roles_note')}</p>
   <div class="row"><div class="field"><label for="first_name">${t('auth.first_name')}</label><input class="input" id="first_name" name="first_name" value="${esc(p.first_name || '')}" autocomplete="given-name" required minlength="2"></div>
   <div class="field"><label for="last_name">${t('auth.last_name')}</label><input class="input" id="last_name" name="last_name" value="${esc(p.last_name || '')}" autocomplete="family-name" required minlength="2"></div></div>
   <div class="field"><label for="phone">${t('auth.phone')}</label>${phoneField('')}</div>`;

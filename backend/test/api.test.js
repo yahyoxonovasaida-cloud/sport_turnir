@@ -24,7 +24,7 @@ function client() {
 }
 
 let n = 0;
-async function signup(role, email) {
+async function signup(role, email, { profile = true } = {}) {
   const c = client();
   email = email || `u${++n}-${role}@test.uz`;
   const r = await c.post('/auth/register', { email, password: 'Parol123', first_name: 'Ism' + n, last_name: 'Familiya', phone: '+998901234567', role, consent_terms: true, consent_privacy: true });
@@ -32,6 +32,7 @@ async function signup(role, email) {
   assert.match(r.data.dev_otp, /^\d{6}$/);
   const v = await c.post('/auth/verify-otp', { email, code: r.data.dev_otp });
   assert.equal(v.status, 200, JSON.stringify(v.data));
+  if (profile) await c.patch('/me', { region: 'Toshkent shahri', district: 'Chilonzor tumani', address: "Bunyodkor ko'chasi 12" });
   return { c, user: v.data.user, email };
 }
 
@@ -333,4 +334,84 @@ test('ommaviy: musobaqa ro\'yxati, filtr, yopiq musobaqa ko\'rinmaydi, moderatsi
   assert.ok(stats.data.competitions >= 1);
   const search = await g.get('/search?q=kubogi');
   assert.ok(search.data.competitions.length >= 1);
+});
+
+
+test('rollar: bitta hisob ishtirokchi, tashkilotchi va hakam bo\'la oladi, faol rol almashadi', async () => {
+  const p = await signup('participant');
+  assert.equal((await p.c.post('/competitions', { title: 'Mening turnirim' })).status, 403); // hali tashkilotchi emas
+  const a = await p.c.post('/me/roles', { role: 'organizer' });
+  assert.equal(a.status, 200); assert.equal(a.data.user.role, 'organizer');
+  assert.deepEqual([...a.data.user.roles].sort(), ['organizer', 'participant']);
+  assert.notEqual((await p.c.post('/competitions', { title: 'Mening turnirim' })).status, 403);
+  assert.equal((await p.c.post('/me/role', { role: 'participant' })).data.user.role, 'participant');
+  assert.equal((await p.c.post('/me/role', { role: 'referee' })).status, 400); // qo'shilmagan rolga o'tib bo'lmaydi
+  assert.equal((await p.c.post('/me/roles', { role: 'superadmin' })).status, 400);
+  assert.equal((await p.c.post('/me/roles', { role: 'chief_referee' })).status, 400);
+});
+
+test('profil: viloyat/tuman/manzil to\'ldirilmagan bo\'lsa ariza so\'ralmaydi, to\'ldirilgach qayta so\'ralmaydi', async () => {
+  const org = await signup('organizer');
+  const chess = (await client().get('/sports')).data.items.find((s) => s.code === 'chess');
+  const { data } = await org.c.post('/competitions', { title: 'Profil sinovi', sport_id: chess.id, format: 'league', venue_text: 'Klub', start_date: '2026-10-01', end_date: '2026-10-03', category: { entry: 'individual' } });
+  const id = data.competition.id;
+  await org.c.post(`/competitions/${id}/status`, { status: 'published' });
+  await org.c.post(`/competitions/${id}/status`, { status: 'registration_open' });
+  const p = await signup('participant', undefined, { profile: false });
+  const r = await p.c.post(`/competitions/${id}/apply`, {});
+  assert.equal(r.status, 400); assert.equal(r.data.error, 'profile_incomplete');
+  assert.deepEqual(r.data.fields, ['region', 'district', 'address']);
+  const me = await p.c.patch('/me', { region: 'Samarqand', district: 'Samarqand shahri', address: "Registon ko'chasi 5" });
+  assert.equal(me.data.user.district, 'Samarqand shahri'); assert.equal(me.data.user.address, "Registon ko'chasi 5");
+  assert.equal((await p.c.post(`/competitions/${id}/apply`, {})).status, 200);
+});
+
+test('profil rasmi: kichik data URL qabul qilinadi, noto\'g\'ri format rad etiladi', async () => {
+  const p = await signup('participant');
+  const ok = await p.c.patch('/me', { avatar_url: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==' });
+  assert.equal(ok.status, 200); assert.match(ok.data.user.avatar_url, /^data:image\/jpeg/);
+  assert.equal((await p.c.patch('/me', { avatar_url: 'javascript:alert(1)' })).status, 400);
+  assert.equal((await p.c.patch('/me', { avatar_url: 'data:text/html;base64,AAAA' })).status, 400);
+  assert.equal((await p.c.patch('/me', { avatar_url: null })).data.user.avatar_url, null);
+});
+
+test('jamoa: qidirish, taklif, qabul, murabbiy, sardorni saylash, jamoa rasmi', async () => {
+  const creator = await signup('participant');
+  const m = [];
+  for (let i = 0; i < 4; i++) m.push(await signup('participant', `ali${i}@test.uz`));
+  const coach = await signup('participant', 'murabbiy@test.uz');
+  const t = (await creator.c.post('/teams', { name: 'Burgutlar' })).data.team;
+  // qidirish: ism va email bo'yicha, boshqalarning emaili yashirin
+  const byName = await creator.c.get(`/users/search?q=${encodeURIComponent(m[0].user.first_name)}&team_id=${t.id}`);
+  assert.ok(byName.data.items.some((u) => u.id === m[0].user.id)); assert.ok(byName.data.items.every((u) => u.id !== creator.user.id));
+  assert.match(byName.data.items[0].email, /\*\*\*@/);
+  assert.equal((await creator.c.get('/users/search?q=al')).data.items.length, 0); // 3 harfdan kam
+  assert.equal((await creator.c.get(`/users/search?q=ali1@test.uz`)).data.items[0].id, m[1].user.id);
+  // taklif -> pending -> qabul
+  for (const x of m) assert.equal((await creator.c.post(`/teams/${t.id}/members`, { user_id: x.user.id })).status, 200);
+  assert.equal((await creator.c.post(`/teams/${t.id}/members`, { user_id: m[0].user.id })).data.error, 'already_member');
+  assert.equal((await m[0].c.post(`/teams/${t.id}/vote`, { candidate_id: m[0].user.id })).status, 403); // pending a'zo ovoz bera olmaydi
+  for (const x of m) assert.equal((await x.c.post(`/teams/${t.id}/respond`, { accept: true })).status, 200);
+  // murabbiy
+  assert.equal((await creator.c.post(`/teams/${t.id}/members`, { user_id: coach.user.id, role: 'coach' })).status, 200);
+  await coach.c.post(`/teams/${t.id}/respond`, { accept: true });
+  const other = await signup('participant');
+  assert.equal((await creator.c.post(`/teams/${t.id}/members`, { user_id: other.user.id, role: 'coach' })).data.error, 'coach_exists');
+  // murabbiy a'zo qo'sha oladi, lekin ovoz bermaydi va nomzod bo'la olmaydi
+  assert.equal((await coach.c.post(`/teams/${t.id}/members`, { user_id: other.user.id })).status, 200);
+  assert.equal((await coach.c.post(`/teams/${t.id}/vote`, { candidate_id: m[0].user.id })).status, 403);
+  assert.equal((await m[0].c.post(`/teams/${t.id}/vote`, { candidate_id: coach.user.id })).data.error, 'invalid_candidate');
+  // saylov: 5 ta o'yinchi (yaratuvchi + 4) -> 3 ovoz kerak
+  const v1 = await m[0].c.post(`/teams/${t.id}/vote`, { candidate_id: m[1].user.id }); assert.equal(v1.data.elected, false);
+  const v2 = await m[2].c.post(`/teams/${t.id}/vote`, { candidate_id: m[1].user.id }); assert.equal(v2.data.elected, false);
+  assert.equal((await m[3].c.post(`/teams/${t.id}/vote`, { candidate_id: m[1].user.id })).data.elected, true);
+  const after = (await m[1].c.get('/me/teams')).data.items[0];
+  assert.equal(after.my_role, 'captain');
+  assert.equal(after.members.find((x) => x.user_id === creator.user.id).role, 'member'); // yaratuvchi endi oddiy a'zo
+  // jamoani endi saylangan sardor boshqaradi; yaratuvchi emas
+  assert.equal((await creator.c.patch(`/teams/${t.id}`, { name: 'Yangi' })).status, 403);
+  const logo = await m[1].c.patch(`/teams/${t.id}`, { name: 'Burgutlar FK', logo_url: 'data:image/png;base64,iVBORw0KGgo=' });
+  assert.equal(logo.status, 200); assert.equal(logo.data.team.name, 'Burgutlar FK'); assert.match(logo.data.team.logo_url, /^data:image\/png/);
+  assert.equal((await creator.c.post(`/teams/${t.id}/captain`, { user_id: creator.user.id })).status, 403); // to'g'ridan-to'g'ri o'tkazish yo'q
+  assert.equal((await client().get('/teams')).data.items.find((x) => x.id === t.id).members, 5); // murabbiy hisoblanmaydi
 });

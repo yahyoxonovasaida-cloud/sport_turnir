@@ -4,7 +4,8 @@ import { setLang, detectLang, t, onLangChange } from './i18n.js';
 import { get, setUnauthorizedHandler } from './api.js';
 import { addRoute, setNotFound, setGuard, startRouter, render, navigate } from './router.js';
 import { mountPublic, mountApp, startPolling, stopPolling, resetLayout } from './layout.js';
-import { registerSW, initInstall, watchOnline } from './pwa.js';
+import { registerSW, initInstall, watchOnline, watchVersion } from './pwa.js';
+import { BUILD } from './version.js';
 import { initLock, setWipeHandler, clearIfLoggedOut } from './applock.js';
 import { loginView, registerView, forgotView } from './views/auth.js';
 import * as pub from './views/public.js';
@@ -90,7 +91,7 @@ document.addEventListener('click', (e) => {
 
 async function boot() {
   await setLang(detectLang());
-  registerSW(); initInstall(); watchOnline();
+  registerSW(); initInstall(); watchOnline(); watchVersion(BUILD);
   setUnauthorizedHandler(() => { state.user = null; stopPolling(); clearIfLoggedOut(); resetLayout(); toast(t('err.session_expired'), 'warn'); navigate('/login'); });
   setWipeHandler(() => { state.user = null; stopPolling(); resetLayout(); navigate('/login'); });
   const [cfg, sp, me] = await Promise.all([get('/config', { silent: true }).catch(() => ({ features: {} })), get('/sports', { silent: true }).catch(() => ({ items: [] })), get('/auth/me', { silent: true }).catch(() => ({ user: null }))]);

@@ -1,7 +1,7 @@
 import { route, bad, forbidden, notFound, conflict } from '../lib/http.js';
 import { db } from '../db/index.js';
 import { randomCode } from '../lib/crypto.js';
-import { str, isUuid, limit, normEmail } from '../lib/util.js';
+import { str, isUuid, limit, normEmail, imageUrl } from '../lib/util.js';
 import { computeStandings } from '../lib/tournament.js';
 import { classOfWeight } from '../lib/engines.js';
 import { authn, requireRole, audit, notify, getSports, loadCompetition, rulesFor, recipientsOfApplication, isVisibleTo, publicCompetition } from './common.js';
@@ -15,6 +15,10 @@ route('POST', '/competitions/:id/apply', authn, requireRole('participant'), limi
   if (c.status !== 'registration_open') throw conflict('registration_closed');
   if (c.reg_deadline && new Date(c.reg_deadline) < new Date()) throw conflict('registration_deadline_passed');
   if (c.visibility === 'invite' && ctx.body.code !== c.invite_code && c.organizer_id !== ctx.user.id) throw forbidden('invite_required');
+  // Har bir musobaqadan oldin yashash joyi to'liq bo'lishi kerak; to'ldirilgan bo'lsa qayta so'ralmaydi
+  { const loc = ctx.user.settings?.location || {}; const miss = [];
+    if (!ctx.user.region) miss.push('region'); if (!loc.district) miss.push('district'); if (!loc.address) miss.push('address');
+    if (miss.length) throw bad('profile_incomplete', { fields: miss }); }
   const cat = c.category || {};
   const entry = cat.entry || 'team';
   if (cat.age_min || cat.age_max) {
@@ -34,7 +38,7 @@ route('POST', '/competitions/:id/apply', authn, requireRole('participant'), limi
     const mem = await db.one('team_members', { team_id: team.id, user_id: ctx.user.id });
     if (!mem || mem.role !== 'captain' || mem.status !== 'active') throw forbidden('captain_only');
     if (team.sport_id && c.sport_id && team.sport_id !== c.sport_id) throw bad('team_sport_mismatch');
-    const size = await db.count('team_members', { team_id: team.id, status: 'active' });
+    const size = (await db.select('team_members', { where: { team_id: team.id, status: 'active' } })).filter((x) => x.role !== 'coach').length;
     if (size < c.team_size_min) throw bad('team_too_small', { have: size, need: c.team_size_min });
     if (size > c.team_size_max) throw bad('team_too_large', { have: size, max: c.team_size_max });
     name = team.name;
@@ -107,10 +111,23 @@ route('GET', '/me/applications', authn, async (ctx) => {
 });
 
 // ---------- Jamoalar ----------
-async function teamWithMembers(team) {
+async function teamWithMembers(team, viewerId = null) {
   const members = await db.select('team_members', { where: { team_id: team.id } });
   const users = members.length ? await db.select('users', { where: { id: { in: members.map((m) => m.user_id) } } }) : [];
-  return { ...team, members: members.map((m) => { const u = users.find((x) => x.id === m.user_id); return { id: m.id, user_id: m.user_id, role: m.role, status: m.status, name: u ? `${u.first_name} ${u.last_name}` : '—' }; }) };
+  const voters = members.filter((m) => m.status === 'active' && m.role !== 'coach');
+  const tally = new Map(); for (const v of voters) if (v.vote_for) tally.set(v.vote_for, (tally.get(v.vote_for) || 0) + 1);
+  const mine = viewerId ? members.find((m) => m.user_id === viewerId) : null;
+  return { ...team, eligible: voters.length, need: Math.floor(voters.length / 2) + 1, my_vote: mine?.vote_for || null,
+    members: members.map((m) => { const u = users.find((x) => x.id === m.user_id); return { id: m.id, user_id: m.user_id, role: m.role, status: m.status, name: u ? `${u.first_name} ${u.last_name}` : '—', avatar_url: u?.avatar_url || null, region: u?.region || '', votes: tally.get(m.user_id) || 0 }; }) };
+}
+
+// Jamoani boshqarish huquqi: sardor yoki murabbiy (faol a'zo) yoki Super Admin
+async function managerOf(ctx, teamId) {
+  const t = isUuid(teamId) && await db.one('teams', { id: teamId });
+  if (!t) throw notFound();
+  const m = await db.one('team_members', { team_id: t.id, user_id: ctx.user.id });
+  if (ctx.user.role !== 'superadmin' && !(m && m.status === 'active' && ['captain', 'coach'].includes(m.role))) throw forbidden('captain_only');
+  return t;
 }
 
 route('POST', '/teams', authn, requireRole('participant'), async (ctx) => {
@@ -118,14 +135,14 @@ route('POST', '/teams', authn, requireRole('participant'), async (ctx) => {
   const t = await db.insert('teams', { name, owner_id: ctx.user.id, sport_id: isUuid(ctx.body.sport_id) ? ctx.body.sport_id : null, region: str(ctx.body.region, { max: 80 }) || null, invite_code: randomCode(8) });
   await db.insert('team_members', { team_id: t.id, user_id: ctx.user.id, role: 'captain', status: 'active' });
   await audit(ctx, 'team.create', 'team', t.id, { after: { name } });
-  return { team: await teamWithMembers(t) };
+  return { team: await teamWithMembers(t, ctx.user.id) };
 });
 
 route('GET', '/me/teams', authn, async (ctx) => {
   const mem = await db.select('team_members', { where: { user_id: ctx.user.id } });
   const teams = mem.length ? await db.select('teams', { where: { id: { in: mem.map((m) => m.team_id) } } }) : [];
   const out = [];
-  for (const t of teams) { const full = await teamWithMembers(t); const m = mem.find((x) => x.team_id === t.id); out.push({ ...full, my_role: m.role, my_status: m.status, invite_code: m.role === 'captain' ? t.invite_code : undefined }); }
+  for (const t of teams) { const full = await teamWithMembers(t, ctx.user.id); const m = mem.find((x) => x.team_id === t.id); out.push({ ...full, my_role: m.role, my_status: m.status, invite_code: m.role === 'captain' ? t.invite_code : undefined }); }
   return { items: out };
 });
 
@@ -137,8 +154,8 @@ route('GET', '/teams', async () => {
   const sports = await getSports();
   const counts = new Map();
   const members = teams.length ? await db.select('team_members', { where: { team_id: { in: teams.map((t) => t.id) }, status: 'active' } }) : [];
-  for (const m of members) counts.set(m.team_id, (counts.get(m.team_id) || 0) + 1);
-  return { items: teams.map((t) => ({ id: t.id, name: t.name, region: t.region, sport: sports.find((s) => s.id === t.sport_id)?.code || null, members: counts.get(t.id) || 0 })) };
+  for (const m of members) if (m.role !== 'coach') counts.set(m.team_id, (counts.get(m.team_id) || 0) + 1);
+  return { items: teams.map((t) => ({ id: t.id, name: t.name, region: t.region, logo_url: t.logo_url || null, sport: sports.find((s) => s.id === t.sport_id)?.code || null, members: counts.get(t.id) || 0 })) };
 });
 
 route('GET', '/teams/:id', authn, async (ctx) => {
@@ -146,7 +163,7 @@ route('GET', '/teams/:id', authn, async (ctx) => {
   if (!t) throw notFound();
   const mem = await db.one('team_members', { team_id: t.id, user_id: ctx.user.id });
   if (!mem && !['superadmin', 'moderator', 'organizer'].includes(ctx.user.role)) throw forbidden();
-  const full = await teamWithMembers(t);
+  const full = await teamWithMembers(t, ctx.user.id);
   return { team: { ...full, invite_code: mem?.role === 'captain' ? t.invite_code : undefined } };
 });
 
@@ -169,13 +186,53 @@ async function captainOf(ctx, teamId) {
 }
 
 route('POST', '/teams/:id/members', authn, async (ctx) => {
-  const t = await captainOf(ctx, ctx.params.id);
-  const u = await db.one('users', { email: normEmail(ctx.body.email) });
-  if (!u || u.status !== 'active') throw notFound('user_not_found');
-  try { await db.insert('team_members', { team_id: t.id, user_id: u.id, role: ctx.body.role === 'reserve' ? 'reserve' : 'member', status: 'pending' }); }
+  const t = await managerOf(ctx, ctx.params.id);
+  const u = isUuid(ctx.body.user_id) ? await db.one('users', { id: ctx.body.user_id }) : await db.one('users', { email: normEmail(ctx.body.email) });
+  if (!u || u.status !== 'active' || u.deleted_at || !['participant', 'organizer', 'referee'].includes(u.role)) throw notFound('user_not_found');
+  const role = ['reserve', 'coach'].includes(ctx.body.role) ? ctx.body.role : 'member';
+  if (role === 'coach' && (await db.select('team_members', { where: { team_id: t.id, role: 'coach' } })).length) throw conflict('coach_exists');
+  try { await db.insert('team_members', { team_id: t.id, user_id: u.id, role, status: 'pending' }); }
   catch (e) { if (e.code === 'DUPLICATE') throw conflict('already_member'); throw e; }
   await notify(u.id, 'team.invite', { team_id: t.id, team: t.name });
-  return { team: await teamWithMembers(t) };
+  return { team: await teamWithMembers(t, ctx.user.id) };
+});
+
+route('PATCH', '/teams/:id', authn, async (ctx) => {
+  const t = await managerOf(ctx, ctx.params.id);
+  const patch = {};
+  if (ctx.body.name !== undefined) patch.name = str(ctx.body.name, { min: 2, max: 60, field: 'name' });
+  if (ctx.body.region !== undefined) patch.region = str(ctx.body.region, { max: 80 }) || null;
+  if (ctx.body.logo_url !== undefined) { try { patch.logo_url = imageUrl(ctx.body.logo_url); } catch { throw bad('invalid_avatar_url'); } }
+  const [u] = Object.keys(patch).length ? await db.update('teams', { id: t.id }, patch) : [t];
+  await audit(ctx, 'team.update', 'team', t.id, { after: { name: u.name } });
+  return { team: await teamWithMembers(u, ctx.user.id) };
+});
+
+// Sardorni jamoa a'zolari saylaydi: ko'pchilik (>50%) ovoz olgan nomzod sardor (jamoa admini) bo'ladi.
+route('POST', '/teams/:id/vote', authn, async (ctx) => {
+  const t = isUuid(ctx.params.id) && await db.one('teams', { id: ctx.params.id });
+  if (!t) throw notFound();
+  const members = await db.select('team_members', { where: { team_id: t.id, status: 'active' } });
+  const voters = members.filter((m) => m.role !== 'coach');
+  const me = voters.find((m) => m.user_id === ctx.user.id);
+  if (!me) throw forbidden('not_team_member');
+  const cand = voters.find((m) => m.user_id === ctx.body.candidate_id);
+  if (!cand) throw bad('invalid_candidate');
+  await db.update('team_members', { id: me.id }, { vote_for: cand.user_id });
+  const fresh = await db.select('team_members', { where: { team_id: t.id, status: 'active' } });
+  const count = fresh.filter((m) => m.role !== 'coach' && m.vote_for === cand.user_id).length;
+  const need = Math.floor(voters.length / 2) + 1;
+  let elected = false;
+  if (count >= need && cand.role !== 'captain') {
+    await db.update('team_members', { team_id: t.id, role: 'captain' }, { role: 'member' });
+    await db.update('team_members', { id: cand.id }, { role: 'captain' });
+    await db.update('teams', { id: t.id }, { owner_id: cand.user_id });
+    elected = true;
+    await audit(ctx, 'team.captain_elected', 'team', t.id, { after: { captain: cand.user_id, votes: count, of: voters.length } });
+    for (const m of fresh) await notify(m.user_id, 'team.captain_change', { team: t.name });
+  }
+  if (elected || count >= need) await db.update('team_members', { team_id: t.id }, { vote_for: null });
+  return { elected, team: await teamWithMembers(await db.one('teams', { id: t.id }), ctx.user.id) };
 });
 
 route('POST', '/teams/:id/respond', authn, async (ctx) => {
@@ -192,7 +249,7 @@ route('DELETE', '/teams/:id/members/:userId', authn, async (ctx) => {
   const t = isUuid(ctx.params.id) && await db.one('teams', { id: ctx.params.id });
   if (!t) throw notFound();
   const self = ctx.params.userId === ctx.user.id;
-  if (!self) await captainOf(ctx, t.id);
+  if (!self) await managerOf(ctx, t.id);
   const m = await db.one('team_members', { team_id: t.id, user_id: ctx.params.userId });
   if (!m) throw notFound();
   if (m.role === 'captain') throw conflict('captain_cannot_leave');
@@ -201,6 +258,7 @@ route('DELETE', '/teams/:id/members/:userId', authn, async (ctx) => {
 });
 
 route('POST', '/teams/:id/captain', authn, async (ctx) => {
+  if (ctx.user.role !== 'superadmin') throw forbidden('use_vote');
   const t = await captainOf(ctx, ctx.params.id);
   const target = await db.one('team_members', { team_id: t.id, user_id: ctx.body.user_id, status: 'active' });
   if (!target) throw notFound();
@@ -227,8 +285,8 @@ async function myEntrantIds(user) {
   return [...new Map([...apps, ...viaTeam].map((a) => [a.id, a])).values()];
 }
 
-route('GET', '/me/matches', authn, async (ctx) => {
-  const apps = (await myEntrantIds(ctx.user)).filter((a) => a.status === 'approved');
+async function myMatchesOf(user) {
+  const apps = (await myEntrantIds(user)).filter((a) => a.status === 'approved');
   if (!apps.length) return { items: [] };
   const ids = apps.map((a) => a.id);
   const [asA, asB] = await Promise.all([db.select('matches', { where: { a_id: { in: ids } } }), db.select('matches', { where: { b_id: { in: ids } } })]);
@@ -238,6 +296,16 @@ route('GET', '/me/matches', authn, async (ctx) => {
   const all = compIds.length ? await db.select('applications', { where: { competition_id: { in: compIds } } }) : [];
   const name = new Map(all.map((a) => [a.id, a.entrant_name]));
   return { items: ms.map((m) => ({ ...m, referee_id: undefined, a_name: name.get(m.a_id), b_name: name.get(m.b_id), competition: comps.find((c) => c.id === m.competition_id)?.title, mine: ids.includes(m.a_id) ? 'a' : 'b' })) };
+}
+route('GET', '/me/matches', authn, async (ctx) => myMatchesOf(ctx.user));
+
+// Taqvimga qo'shish: barcha o'yinlarim .ics fayli (Google/Apple Calendar'ga import qilinadi)
+route('GET', '/me/calendar.ics', authn, async (ctx) => {
+  const { items } = await myMatchesOf(ctx.user);
+  const esc = (x) => String(x ?? '').replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
+  const ts = (d) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const ev = items.filter((m) => m.start_at && m.status !== 'cancelled').map((m) => ['BEGIN:VEVENT', `UID:${m.id}@sportturnir`, `DTSTAMP:${ts(new Date())}`, `DTSTART:${ts(m.start_at)}`, `DTEND:${ts(m.end_at || new Date(new Date(m.start_at).getTime() + 3600000))}`, `SUMMARY:${esc(`${m.a_name || '?'} — ${m.b_name || '?'}`)}`, `DESCRIPTION:${esc(m.competition || '')}`, `LOCATION:${esc(m.field || '')}`, 'END:VEVENT'].join('\r\n'));
+  return { __raw: true, type: 'text/calendar; charset=utf-8', disposition: 'attachment; filename="sportturnir-matches.ics"', body: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SportTurnir//UZ', 'CALSCALE:GREGORIAN', ...ev, 'END:VCALENDAR'].join('\r\n') };
 });
 
 route('GET', '/me/stats', authn, async (ctx) => {

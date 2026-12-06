@@ -31,6 +31,7 @@ async function signup(role, email) {
   assert.equal(r.status, 200, JSON.stringify(r.data));
   const v = await c.post('/auth/verify-otp', { email, code: r.data.dev_otp });
   assert.equal(v.status, 200, JSON.stringify(v.data));
+  await c.patch('/me', { region: 'Toshkent shahri', district: 'Chilonzor tumani', address: "Bunyodkor ko'chasi 12" });
   return { c, user: v.data.user };
 }
 

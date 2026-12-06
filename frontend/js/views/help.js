@@ -4,7 +4,7 @@ import { post } from '../api.js';
 import { mountPublic } from '../layout.js';
 import { navigate } from '../router.js';
 
-const TOPICS = ['use', 'register', 'create', 'team', 'apply', 'payment', 'schedule', 'results', 'contracts', 'esign', 'notif', 'security'];
+const TOPICS = ['roles', 'use', 'register', 'create', 'team', 'apply', 'payment', 'schedule', 'results', 'contracts', 'esign', 'notif', 'security'];
 const ROLES = ['guest', 'participant', 'organizer', 'referee', 'chief_referee', 'moderator', 'superadmin'];
 const steps = (s) => `<ol class="how">${s.split('|').map((x) => `<li>${esc(x.trim())}</li>`).join('')}</ol>`;
 
@@ -15,7 +15,6 @@ export function helpView(ctx, { shell = false } = {}) {
     <div class="card"><div class="field" style="margin:0"><input class="input" id="hq" type="search" placeholder="${esc(t('help.search'))}" aria-label="${esc(t('help.search'))}"></div></div>
     <div class="help-grid" style="margin-top:1rem"><aside class="card" style="align-self:start"><h4>${t('help.topics')}</h4><div class="list small">${TOPICS.map((k) => `<a href="#h-${k}">${t('help.t.' + k + '.title')}</a>`).join('')}</div><h4 style="margin-top:1rem">${t('help.by_role')}</h4><div class="list small">${ROLES.map((r) => `<a href="#r-${r}">${t('role.' + r)}</a>`).join('')}</div><a href="#faq" class="small"><b>FAQ</b></a></aside>
     <div class="stack" id="hc">
-      <div class="card"><h3>${t('help.videos')}</h3><p class="muted">${t('help.videos_soon')}</p></div>
       <div id="role-guides"><h2>${t('help.by_role')}</h2>${ROLES.map((r) => `<div class="card help-item" id="r-${r}" ${r === myRole ? 'style="border-color:var(--green)"' : ''}><h3>${t('role.' + r)} ${r === myRole ? `<span class="badge b-green">${t('help.you')}</span>` : ''}</h3>${steps(t('help.r.' + r))}</div>`).join('')}</div>
       <div id="topics"><h2>${t('help.topics')}</h2>${TOPICS.map((k) => `<div class="card help-item" id="h-${k}"><h3>${t('help.t.' + k + '.title')}</h3>${steps(t('help.t.' + k + '.body'))}</div>`).join('')}</div>
       <div id="faq"><h2>FAQ</h2>${Array.from({ length: 8 }, (_, i) => i + 1).map((i) => `<details class="faq help-item"><summary>${t('faq.q' + i)}</summary><p>${t('faq.a' + i)}</p></details>`).join('')}</div></div></div></div>`;
