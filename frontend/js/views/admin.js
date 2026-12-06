@@ -1,7 +1,7 @@
 import { sportIco } from '../components.js';
 import { $, $$, esc, icon, state, toast, modal, confirmBox, promptBox, badge, fmtDate, fmtDateTime, fmtNum, empty, spinner, sportName, debounce, fullName } from '../core.js';
 import { t, tr } from '../i18n.js';
-import { get, post, patch } from '../api.js';
+import { api, get, post, patch } from '../api.js';
 import { navigate } from '../router.js';
 import { mountApp } from '../layout.js';
 import { areaChart, donutChart, kpi, tableWrap, tr as trow } from '../components.js';
@@ -12,7 +12,7 @@ const reasonOf = (r) => (r && typeof r === 'object' ? r.v : r);
 export async function adminDashboard() {
   const v = mountApp('/app');
   v.innerHTML = `<div class="page-head"><h1>${t('nav.dashboard')}</h1></div>${spinner()}`;
-  const d = await get('/admin/kpis'); const k = d.kpis;
+  const [d, demo] = await Promise.all([get('/admin/kpis'), get('/admin/demo/status', { silent: true }).catch(() => ({ loaded: false, users: 0, competitions: 0 }))]); const k = d.kpis;
   const months = Object.entries(d.monthly_registrations).sort(); const max = Math.max(1, ...months.map(([, n]) => n));
   const sports = Object.entries(d.competitions_by_sport); const smax = Math.max(1, ...sports.map(([, n]) => n));
   const rev = Object.entries(k.revenue || {}).map(([c, n]) => `${fmtNum(n)} ${c}`).join(', ') || '0';
@@ -21,7 +21,7 @@ export async function adminDashboard() {
     <p class="muted small" style="margin-top:.6rem">${t('adm.revenue')}: <b>${esc(rev)}</b> <span class="hint">(${t('adm.revenue_note')})</span></p>
     <div class="grid g2" style="margin-top:1rem"><div class="card chart-card"><h3>${t('adm.reg_chart')}</h3>${areaChart(months.map(([m, n]) => ({ label: m.slice(5), value: n })))}</div>
     <div class="card chart-card"><h3>${t('adm.by_sport')}</h3>${donutChart(sports.map(([c, n]) => { const s = state.sports.find((x) => x.code === c); return { label: `${sportName(s) || c}`, value: n }; }))}</div></div>
-    <div class="card" style="margin-top:1rem"><div class="card-title"><div><h3 style="margin:0">${t('demo.title')}</h3><p class="muted small" style="margin:.2rem 0 0">${t('demo.sub')}</p></div><div class="flex"><button class="btn btn-primary btn-sm" id="demo-load">${t('demo.load')}</button><button class="btn btn-light btn-sm" id="demo-clear">${t('demo.clear')}</button></div></div></div>`;
+    <div class="card" style="margin-top:1rem"><div class="card-title"><div><h3 style="margin:0">${t('demo.title')}</h3><p class="muted small" style="margin:.2rem 0 0">${t('demo.sub')}</p></div><div class="flex"><span class="badge ${demo.loaded ? 'b-green' : ''}" id="demo-state">${demo.loaded ? t('demo.state_on', { u: demo.users, c: demo.competitions }) : t('demo.state_off')}</span><button class="btn btn-primary btn-sm" id="demo-load" ${demo.loaded ? 'disabled' : ''}>${t('demo.load')}</button><button class="btn btn-light btn-sm" id="demo-clear" ${demo.loaded ? '' : 'disabled'}>${t('demo.clear')}</button></div></div>${demo.loaded ? `<p class="hint">${t('demo.no_dupe')}</p>` : ''}</div>`;
   $('#demo-load').onclick = async (e) => {
     if (!(await confirmBox(t('demo.title'), t('demo.confirm')))) return;
     e.target.disabled = true;
@@ -33,7 +33,7 @@ export async function adminDashboard() {
   };
   $('#demo-clear').onclick = async () => {
     if (!(await confirmBox(t('demo.title'), t('demo.clear_confirm'), { danger: true }))) return;
-    try { const r = await post('/admin/demo/clear', {}); toast(t('demo.cleared', { n: r.users })); } catch { /* xato api.js tomonidan ko'rsatiladi */ }
+    try { const r = await post('/admin/demo/clear', {}); toast(t('demo.cleared', { n: r.users })); adminDashboard(); } catch { /* xato api.js tomonidan ko'rsatiladi */ }
   };
 }
 
@@ -57,7 +57,7 @@ export async function adminUserView(ctx) {
   const v = mountApp('/app/admin/users');
   const d = await get(`/admin/users/${ctx.params.id}`); const u = d.user;
   const self = u.id === state.user.id;
-  v.innerHTML = `<div class="page-head"><div><a class="small muted" href="/app/admin/users" data-link>${icon('back', 14)} ${t('adm.users')}</a><h1>${esc(fullName(u))} <span class="badge b-navy">${t('role.' + u.role)}</span></h1></div>${self ? '' : `<div class="flex"><button class="btn btn-light" id="chrole">${t('adm.change_role')}</button><button class="btn btn-light" id="chstatus">${t('adm.change_status')}</button></div>`}</div>
+  v.innerHTML = `<div class="page-head"><div><a class="small muted" href="/app/admin/users" data-link>${icon('back', 14)} ${t('adm.users')}</a><h1>${esc(fullName(u))} <span class="badge b-navy">${t('role.' + u.role)}</span></h1></div>${self ? '' : `<div class="flex"><button class="btn btn-light" id="chrole">${t('adm.change_role')}</button><button class="btn btn-light" id="chstatus">${t('adm.change_status')}</button>${u.is_admin ? '' : `<button class="btn btn-danger" id="deluser">${icon('trash', 16)} ${t('adm.delete_user')}</button>`}</div>`}</div>
     <div class="grid g2"><div class="card"><h3>${t('nav.settings')}</h3><div class="list small"><div class="flex between"><span class="muted">Email</span><b>${esc(u.email)}</b></div><div class="flex between"><span class="muted">${t('auth.phone')}</span><b>${esc(u.phone || '—')}</b></div><div class="flex between"><span class="muted">${t('filter.region')}</span><b>${esc(u.region || '—')}</b></div><div class="flex between"><span class="muted">${t('filter.status')}</span><b>${t('ustatus.' + u.status)}</b></div><div class="flex between"><span class="muted">${t('adm.joined')}</span><b>${fmtDate(u.created_at)}</b></div><div class="flex between"><span class="muted">${t('nav.teams')}</span><b>${d.teams}</b></div></div></div>
     <div class="card"><h3>${t('adm.sessions')}</h3>${d.sessions.length ? `<div class="list small">${d.sessions.map((s) => `<div class="flex between"><span>${esc((s.user_agent || '').slice(0, 40))}</span><span class="muted">${esc(s.ip || '')}</span></div>`).join('')}</div>` : empty(t('notif.none'))}</div></div>
     <div class="grid g2" style="margin-top:1rem"><div class="card"><h3>${t('nav.applications')} (${d.applications.length})</h3>${d.applications.slice(0, 8).map((a) => `<div class="flex between small"><span>${esc(a.entrant_name)}</span>${badge(a.status)}</div>`).join('') || empty(t('app.none'))}</div>
@@ -69,6 +69,10 @@ export async function adminUserView(ctx) {
     if (r) { toast(t('common.saved')); adminUserView(ctx); }
   };
   $('#chrole')?.addEventListener('click', () => change(t('adm.change_role'), 'role', ['participant', 'organizer', 'referee', 'chief_referee', 'moderator', 'superadmin'].map((r) => [r, t('role.' + r)])));
+  $('#deluser')?.addEventListener('click', async () => {
+    const r = await modal({ title: t('adm.delete_user'), body: `<div class="alert a-warn">${icon('alert', 18)}<div>${t('adm.delete_warn')}</div></div><div class="field"><label>${t('adm.delete_type', { email: esc(u.email) })}</label><input class="input" name="confirm" autocomplete="off"></div>`, actions: [{ label: t('common.cancel') }, { label: t('adm.delete_forever'), cls: 'btn-danger', submit: async (data) => { await api('DELETE', '/admin/users/' + u.id + '/permanent', { confirm: data.confirm }); return true; } }] });
+    if (r) { toast(t('adm.deleted')); navigate('/app/admin/users'); }
+  });
   $('#chstatus')?.addEventListener('click', () => change(t('adm.change_status'), 'status', ['active', 'restricted', 'blocked'].map((s) => [s, t('ustatus.' + s)])));
 }
 

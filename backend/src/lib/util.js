@@ -50,11 +50,12 @@ export function publicUser(u) {
   if (!u) return null;
   const { password_hash, failed_logins, locked_until, google_sub, deleted_at, ...rest } = u;
   const loc = rest.settings?.location || {};
-  const roles = [...new Set([...(Array.isArray(rest.settings?.roles) ? rest.settings.roles : []), rest.role])];
+  const isAdmin = rest.role === 'superadmin' || rest.settings?.admin === true;
+  const roles = isAdmin ? ['superadmin', 'moderator', 'chief_referee', 'organizer', 'referee', 'participant'] : [...new Set([...(Array.isArray(rest.settings?.roles) ? rest.settings.roles : []), rest.role])];
   const settings = rest.settings ? { ...rest.settings } : rest.settings;
   const pushDevices = Array.isArray(settings?.push) ? settings.push.map((x) => x.endpoint) : [];
   if (settings) delete settings.push; // push kalitlari mijozga qaytarilmaydi
-  return { ...rest, settings, push_devices: pushDevices.length, district: loc.district || '', address: loc.address || '', roles, has_password: !!password_hash, google_linked: !!google_sub };
+  return { ...rest, settings, is_admin: isAdmin, push_devices: pushDevices.length, district: loc.district || '', address: loc.address || '', roles, has_password: !!password_hash, google_linked: !!google_sub };
 }
 
 export const isUuid = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s));

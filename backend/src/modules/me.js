@@ -67,7 +67,9 @@ route('POST', '/me/role', authn, async (ctx) => {
   const have = publicUser(ctx.user).roles;
   const role = oneOf(ctx.body.role, have, 'role');
   if (role === ctx.user.role) return { user: publicUser(ctx.user) };
-  const [u] = await db.update('users', { id: ctx.user.id }, { role });
+  // Super Admin ham oddiy foydalanuvchi: istalgan rolga o'tadi va qaytadi (admin belgisi settings.admin'da saqlanadi)
+  const wasAdmin = publicUser(ctx.user).is_admin;
+  const [u] = await db.update('users', { id: ctx.user.id }, wasAdmin ? { role, settings: { ...(ctx.user.settings || {}), admin: true } } : { role });
   await audit(ctx, 'user.role_switch', 'user', ctx.user.id, { before: { role: ctx.user.role }, after: { role } });
   return { user: publicUser(u) };
 });

@@ -4,7 +4,7 @@ import { get, post, ApiError } from '../api.js';
 import { navigate } from '../router.js';
 import { mountPublic } from '../layout.js';
 import { ensureProfile, avatar } from '../profile.js';
-import { sportIco, compCard, matchRow, standingsTable, bracket, gradFor, championsBlock, rankingTable, swissInfo } from '../components.js';
+import { sportIco, compCard, matchRow, standingsTable, bracket, gradFor, championsBlock, rankingTable, swissInfo, rulesCard, drawBlock } from '../components.js';
 import { promptInstall, isStandalone } from '../pwa.js';
 
 export const REGIONS = ['Toshkent shahri', 'Toshkent viloyati', 'Andijon', 'Buxoro', "Farg'ona", 'Jizzax', 'Xorazm', 'Namangan', 'Navoiy', 'Qashqadaryo', "Qoraqalpog'iston Resp.", 'Samarqand', 'Sirdaryo', 'Surxondaryo'];
@@ -110,7 +110,7 @@ export async function competitionView(ctx) {
       <h1 style="color:#fff">${esc(c.title)}</h1>
       <div class="meta" style="color:#cbd5e1"><span>${icon('calendar', 15)} ${fmtDate(c.start_date)} – ${fmtDate(c.end_date)}</span><span>${icon('map', 15)} ${esc(c.venue?.name || c.venue_text || '—')}${c.region ? ', ' + esc(c.region) : ''}</span><span>${icon('users', 15)} ${c.entrants}/${c.max_entrants}</span><span>${icon('money', 15)} ${esc(fmtMoney(c.fee, c.currency))}</span></div>
       <div class="flex" style="margin-top:1.2rem" id="cta"></div></div></div></div>
-    <div class="wrap section"><div class="tabs" id="tabs"><button data-tab="info" class="on">${t('comp.tab_info')}</button><button data-tab="entrants">${t('comp.tab_entrants')} (${c.entrants})</button><button data-tab="schedule">${t('comp.tab_schedule')}</button><button data-tab="standings">${t('comp.tab_standings')}</button></div><div id="tabc"></div></div>`;
+    <div class="wrap section"><div class="tabs" id="tabs"><button data-tab="info" class="on">${t('comp.tab_info')}</button><button data-tab="entrants">${t('comp.tab_entrants')} (${c.entrants})</button><button data-tab="schedule">${t('comp.tab_schedule')}</button><button data-tab="draw">${t('draw.tab')}</button><button data-tab="standings">${t('comp.tab_standings')}</button></div><div id="tabc"></div></div>`;
 
   const cta = $('#cta');
   const btns = [];
@@ -125,6 +125,7 @@ export async function competitionView(ctx) {
 
   const tabs = {
     info: async () => `<div class="grid g2" style="grid-template-columns:2fr 1fr"><div class="stack"><div class="card"><h3>${t('comp.about')}</h3><p style="white-space:pre-wrap">${esc(c.description || t('comp.no_description'))}</p></div>
+      ${rulesCard(state.sports.find((x) => x.code === c.sport?.code || x.id === c.sport_id))}
       ${c.rules?.text ? `<div class="card"><h3>${t('comp.regulation')}</h3><p style="white-space:pre-wrap">${esc(c.rules.text)}</p></div>` : ''}</div>
       <div class="stack"><div class="card"><h3>${t('comp.details')}</h3><div class="list small">
         <div class="flex between"><span class="muted">${t('wiz.format')}</span><b>${t('format.' + c.format)}</b></div>
@@ -141,6 +142,7 @@ export async function competitionView(ctx) {
       ${isOwner && c.invite_code ? `<div class="card"><h3>${t('comp.invite_link')}</h3><code>${esc(location.origin + '/competitions/' + c.id + '?code=' + c.invite_code)}</code></div>` : ''}</div></div>`,
     entrants: async () => { const r = await get(`/competitions/${c.id}/entrants${code}`, { silent: true }); return r.items.length ? `<div class="grid auto">${r.items.map((e, i) => `<div class="card flex"><span class="avatar">${i + 1}</span><b>${esc(e.name)}</b></div>`).join('')}</div>` : empty(t('comp.no_entrants'), '👥'); },
     schedule: async () => { const r = await get(`/competitions/${c.id}/matches${code}`, { silent: true }); if (!r.items.length) return empty(t('comp.no_schedule'), '🗓️'); const byDay = {}; r.items.forEach((m) => { const k = m.start_at ? fmtDate(m.start_at, { weekday: 'long', day: 'numeric', month: 'long' }) : '—'; (byDay[k] ||= []).push(m); }); return Object.entries(byDay).map(([day, ms]) => `<h4 style="margin:1rem 0 .4rem">${esc(day)}</h4><div class="card" style="padding:0">${ms.map((m) => matchRow(m)).join('')}</div>`).join(''); },
+    draw: async () => { const r = await get(`/competitions/${c.id}/matches${code}`, { silent: true }); return drawBlock(c, r.items); },
     standings: async () => { const [s, m] = await Promise.all([get(`/competitions/${c.id}/standings${code}`, { silent: true }), get(`/competitions/${c.id}/matches${code}`, { silent: true })]); return `${championsBlock(s.champions?.length ? s.champions : (s.champion ? [{ name: s.champion }] : []))}${swissInfo(s.swiss)}${bracket(m.items) ? `<div class="card"><h3>${t('comp.bracket')}</h3>${bracket(m.items)}</div>` : ''}${rankingTable(s.ranking, c.sport?.code)}${s.table?.length ? standingsTable(s.table, s.rules, { swiss: c.format === 'swiss' }) : ''}`; },
   };
   const show = async (k) => { $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === k)); $('#tabc').innerHTML = spinner(); try { $('#tabc').innerHTML = await tabs[k](); } catch { $('#tabc').innerHTML = empty(t('err.generic')); } };
@@ -172,7 +174,8 @@ async function applyFlow(c, code) {
 // ---------- Sport turlari ----------
 export function sportsView() {
   const v = mountPublic('/sports');
-  v.innerHTML = `<div class="wrap section"><div class="page-head"><h1>${t('nav.sports')}</h1></div><div class="grid auto">${state.sports.map((s) => `<a class="card" href="/competitions?sport=${s.code}" data-link style="text-decoration:none;color:inherit"><div style="padding:.2rem 0">${sportIco(s, 56)}</div><h3>${esc(sportName(s))}</h3><p class="muted small">${t('sport.' + s.kind)} · ${t('standings.rules', { w: s.config?.points?.win ?? 3, d: s.config?.points?.draw ?? 1, l: s.config?.points?.loss ?? 0 })}</p></a>`).join('')}</div></div>`;
+  setTimeout(() => v.addEventListener('click', (e) => { const b = e.target.closest('[data-rules]'); if (!b) return; e.preventDefault(); const sp = state.sports.find((x) => x.code === b.dataset.rules); if (sp) modal({ title: t('rules.title'), body: rulesCard(sp), actions: [{ label: t('common.close') || 'OK' }] }); }));
+  v.innerHTML = `<div class="wrap section"><div class="page-head"><h1>${t('nav.sports')}</h1></div><div class="grid auto">${state.sports.map((s) => `<a class="card" href="/competitions?sport=${s.code}" data-link style="text-decoration:none;color:inherit"><div style="padding:.2rem 0">${sportIco(s, 56)}</div><h3>${esc(sportName(s))}</h3><p><button type="button" class="btn btn-light btn-sm" data-rules="${s.code}">${t('rules.view')}</button></p><p class="muted small">${t('sport.' + s.kind)} · ${t('standings.rules', { w: s.config?.points?.win ?? 3, d: s.config?.points?.draw ?? 1, l: s.config?.points?.loss ?? 0 })}</p></a>`).join('')}</div></div>`;
 }
 
 // ---------- Reyting ----------

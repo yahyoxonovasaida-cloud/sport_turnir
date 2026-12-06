@@ -122,3 +122,70 @@ export function donutChart(items) {
   const segs = items.map((it, i) => { const len = (it.value / total) * C; const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${CHART_COLORS[i % CHART_COLORS.length]}" stroke-width="20" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"><title>${esc(it.label)}: ${it.value}</title></circle>`; off += len; return s; }).join('');
   return `<div class="donut-wrap"><svg viewBox="0 0 140 140" width="150" height="150" role="img">${segs}<text x="70" y="68" text-anchor="middle" font-size="22" font-weight="800" fill="#0b3d32">${total}</text><text x="70" y="86" text-anchor="middle" font-size="10" fill="#64748b">${esc(t('nav.competitions'))}</text></svg><div class="legend">${items.map((it, i) => `<div><i style="background:${CHART_COLORS[i % CHART_COLORS.length]}"></i><span>${esc(it.label)}</span><b>${Math.round((it.value / total) * 100)}%</b></div>`).join('')}</div></div>`;
 }
+
+// ---------- Sport qoidalari kartasi ----------
+export function rulesCard(sport) {
+  const c = sport?.config; if (!c) return '';
+  const code = sport.code, src = c.source || {};
+  const key = 'srules.' + code, txt = t(key);
+  const bullets = txt !== key ? txt.split('|') : [];
+  const p = c.points || {};
+  const dur = c.periods?.minutes ? `${c.periods.count} × ${c.periods.minutes} ${t('rules.min')}` : (c.match_minutes ? `${c.match_minutes} ${t('rules.min')}` : '—');
+  const row = (k, v) => `<div class="flex between"><span class="muted">${k}</span><b>${v}</b></div>`;
+  const status = src.verified
+    ? `<span class="badge b-green">${t('rules.verified')}</span>`
+    : `<span class="badge b-yellow">${t('rules.unverified')}</span>`;
+  return `<div class="card"><h3>${t('rules.title')}: ${esc(sportName(sport))}</h3>
+    ${bullets.length ? `<ul class="rules-list">${bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
+    <div class="list small" style="margin-top:.6rem">
+      ${row(t('rules.duration'), esc(dur))}
+      ${row(t('rules.points'), `${p.win ?? 0} / ${p.draw ?? 0} / ${p.loss ?? 0}`)}
+      ${c.roster ? row(t('rules.players'), `${c.roster.min}–${c.roster.max}`) : ''}
+      ${row(t('rules.formats'), (c.formats || []).map((f) => t('format.' + f)).join(', ') || '—')}
+    </div>
+    <div class="small" style="margin-top:.7rem">${status}
+      <div class="muted" style="margin-top:.35rem">${esc(src.name || '')}${src.version ? ` · ${t('rules.edition')}: ${esc(src.version)}` : ''}${src.effective ? ` · ${t('rules.effective')}: ${esc(src.effective)}` : ''}${src.checked ? ` · ${t('rules.checked')}: ${esc(src.checked)}` : ''}</div>
+      ${src.url ? `<a href="${esc(src.url)}" target="_blank" rel="noopener">${esc(src.url)}</a>` : ''}</div></div>`;
+}
+
+// ---------- Qur'a (jeribovka) va "kim kim bilan" ----------
+const cellScore = (m, selfId) => {
+  if (m.status === 'completed') return selfId === m.a_id ? `${m.score_a}:${m.score_b}` : `${m.score_b}:${m.score_a}`;
+  return `<span class="muted">${t('draw.cell_round', { n: m.round })}</span>`;
+};
+function crossTable(ms) {
+  const real = ms.filter((m) => m.a_id && m.b_id);
+  const ids = []; const names = {};
+  real.forEach((m) => { [[m.a_id, m.a_name], [m.b_id, m.b_name]].forEach(([i, n]) => { if (!(i in names)) { names[i] = n; ids.push(i); } }); });
+  if (ids.length < 2 || ids.length > 24) return '';
+  const find = (a, b) => real.find((m) => (m.a_id === a && m.b_id === b) || (m.a_id === b && m.b_id === a));
+  return `<div class="tbl-wrap"><table class="tbl cross"><thead><tr><th></th>${ids.map((_, i) => `<th>${i + 1}</th>`).join('')}</tr></thead><tbody>${ids.map((a, i) => `<tr><th class="l">${i + 1}. ${esc(names[a])}</th>${ids.map((b) => { if (a === b) return '<td class="x">—</td>'; const m = find(a, b); return `<td>${m ? cellScore(m, a) : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="hint">${t('draw.cross_hint')}</p>`;
+}
+function roundsList(ms, label) {
+  const rounds = [...new Set(ms.map((m) => m.round))].sort((a, b) => a - b);
+  return rounds.map((r) => `<div class="draw-round"><h5>${label ? label(r) : t('draw.round_n', { n: r })}</h5>${ms.filter((m) => m.round === r).sort((a, b) => a.number - b.number).map((m) => {
+    const bye = m.details?.bye || (!m.b_id && m.a_id);
+    const done = m.status === 'completed';
+    return `<div class="draw-pair"><span>${esc(m.a_name || t('match.tbd'))}</span><b>${bye ? t('draw.bye') : (done ? `${m.score_a} : ${m.score_b}` : 'vs')}</b><span>${bye ? '' : esc(m.b_name || t('match.tbd'))}</span></div>`;
+  }).join('')}</div>`).join('');
+}
+export function drawBlock(c, matches) {
+  if (!matches.length) return `<div class="card">${empty(t('draw.empty'), '🎲')}</div>`;
+  const method = { rating: t('draw.m_rating'), seed: t('draw.m_seed'), random: t('draw.m_random') }[c.rules?.seeding || c.seeding || 'random'] || t('draw.m_random');
+  const help = t('fmt.help.' + c.format);
+  const head = `<div class="card"><h3>${t('draw.title')}</h3><div class="list small">${`<div class="flex between"><span class="muted">${t('wiz.format')}</span><b>${t('format.' + c.format)}</b></div><div class="flex between"><span class="muted">${t('draw.method')}</span><b>${method}</b></div>`}</div>${help !== 'fmt.help.' + c.format ? `<p class="small" style="margin-top:.6rem">${esc(help)}</p>` : ''}</div>`;
+  const by = (st) => matches.filter((m) => st.includes(m.stage));
+  const parts = [head];
+  const lg = by(['league', 'group']);
+  if (lg.length) {
+    const groups = [...new Set(lg.map((m) => m.group_name || ''))];
+    groups.forEach((g) => { const gm = lg.filter((m) => (m.group_name || '') === g); parts.push(`<div class="card"><h3>${g ? `${t('draw.group')} ${esc(g)} — ` : ''}${t('draw.cross')}</h3>${crossTable(gm)}<h4 style="margin:1rem 0 .4rem">${t('draw.rounds')}</h4><div class="draw-rounds">${roundsList(gm)}</div></div>`); });
+  }
+  const ko = by(['knockout', 'double']);
+  if (ko.length) parts.push(`<div class="card"><h3>${t('comp.bracket')}</h3>${bracket(matches)}</div>`);
+  const sw = by(['swiss']);
+  if (sw.length) parts.push(`<div class="card"><h3>${t('draw.rounds')}</h3><div class="draw-rounds">${roundsList(sw)}</div></div>`);
+  const ht = by(['heat', 'event']);
+  if (ht.length) parts.push(`<div class="card"><h3>${t('draw.rounds')}</h3><div class="draw-rounds">${roundsList(ht, (r) => t('draw.heat', { n: r }))}</div></div>`);
+  return parts.join('');
+}

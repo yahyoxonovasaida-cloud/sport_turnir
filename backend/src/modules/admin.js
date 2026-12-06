@@ -68,11 +68,44 @@ route('PATCH', '/admin/users/:id', ...admin, async (ctx) => {
     if ((await db.count('users', { role: 'superadmin' })) <= 1) throw conflict('last_superadmin');
   }
   if (!Object.keys(patch).length) throw bad('nothing_to_update');
+  if (patch.role) patch.settings = { ...(u.settings || {}), admin: patch.role === 'superadmin' };
   const [n] = await db.update('users', { id: u.id }, patch);
   if (patch.status === 'blocked') await db.update('sessions', { user_id: u.id, revoked: false }, { revoked: true });
   await audit(ctx, patch.role ? 'admin.role_change' : 'admin.status_change', 'user', u.id, { before: pick(u, Object.keys(patch)), after: patch, reason });
   await notify(u.id, 'security.account_changed', { ...patch }, { important: true });
   return { user: publicUser(n) };
+});
+
+// Foydalanuvchini BUTUNLAY o'chirish (qaytarib bo'lmaydi): hisob, sessiyalar, jamoa a'zoligi, arizalar, xabarlar, tashkil qilgan musobaqalar.
+// Tasdiqlash uchun email qayta yoziladi. O'zini va boshqa Super Adminlarni o'chirib bo'lmaydi.
+route('DELETE', '/admin/users/:id/permanent', ...admin, async (ctx) => {
+  const u = isUuid(ctx.params.id) && await db.one('users', { id: ctx.params.id });
+  if (!u) throw notFound();
+  if (u.id === ctx.user.id) throw conflict('cannot_modify_self');
+  if (publicUser(u).is_admin) throw conflict('cannot_delete_admin');
+  if (String(ctx.body.confirm || '').trim().toLowerCase() !== u.email.toLowerCase()) throw bad('confirm_mismatch');
+  const rm = (table, where) => db.remove(table, where).catch(() => {});
+  // Tashkil qilgan musobaqalar (o'yinlar va arizalari bilan)
+  for (const c of await db.select('competitions', { where: { organizer_id: u.id } })) {
+    await rm('matches', { competition_id: c.id }); await rm('applications', { competition_id: c.id }); await rm('competitions', { id: c.id });
+  }
+  // Jamoalar: egasi bo'lgan jamoalar a'zolari bilan; boshqa jamoalardagi a'zoligi
+  for (const t of await db.select('teams', { where: { owner_id: u.id } })) { await rm('team_members', { team_id: t.id }); await rm('teams', { id: t.id }); }
+  await rm('team_members', { user_id: u.id });
+  // Arizalar: o'yinlardagi havolalar bo'shatiladi
+  for (const a of await db.select('applications', { where: { applicant_id: u.id } })) {
+    for (const f of ['a_id', 'b_id', 'winner_id']) await db.update('matches', { [f]: a.id }, { [f]: null }).catch(() => {});
+    await rm('applications', { id: a.id });
+  }
+  await db.update('matches', { referee_id: u.id }, { referee_id: null }).catch(() => {});
+  await db.update('competitions', { chief_referee_id: u.id }, { chief_referee_id: null }).catch(() => {});
+  await db.update('payments', { user_id: u.id }, { user_id: null }).catch(() => {});
+  for (const t of ['sessions', 'notifications', 'reports']) await rm(t, t === 'reports' ? { reporter_id: u.id } : { user_id: u.id });
+  await rm('messages', { from_id: u.id }); await rm('messages', { to_id: u.id });
+  await rm('email_otps', { email: u.email });
+  await rm('users', { id: u.id });
+  await audit(ctx, 'admin.user_delete', 'user', u.id, { before: { email: u.email, role: u.role }, reason: 'permanent' });
+  return { ok: true };
 });
 
 route('GET', '/admin/competitions', ...admin, async (ctx) => {

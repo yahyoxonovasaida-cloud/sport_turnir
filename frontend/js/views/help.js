@@ -4,7 +4,7 @@ import { post } from '../api.js';
 import { mountPublic } from '../layout.js';
 import { navigate } from '../router.js';
 
-const TOPICS = ['roles', 'use', 'register', 'create', 'team', 'apply', 'payment', 'schedule', 'results', 'contracts', 'esign', 'notif', 'security'];
+const TOPICS = ['roles', 'multirole', 'use', 'register', 'create', 'team', 'apply', 'payment', 'schedule', 'results', 'contracts', 'esign', 'draw', 'app', 'notif', 'security'];
 const ROLES = ['guest', 'participant', 'organizer', 'referee', 'chief_referee', 'moderator', 'superadmin'];
 const steps = (s) => `<ol class="how">${s.split('|').map((x) => `<li>${esc(x.trim())}</li>`).join('')}</ol>`;
 

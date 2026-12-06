@@ -82,6 +82,7 @@ export function mountPublic(active = '') {
 // ---------- Dashboard qobig'i ----------
 const SWITCHABLE = ['participant', 'organizer', 'referee'];
 function rolesHtml(u) {
+  if (u.is_admin) return `<div class="menu-sec">${t('role.switch')}</div>${(u.roles || []).map((r) => `<button data-role="${r}" class="${r === u.role ? 'on' : ''}">${icon(r === u.role ? 'check' : 'user', 18)} ${t('role.' + r)}</button>`).join('')}`;
   if (!SWITCHABLE.includes(u.role)) return '';
   const have = u.roles || [u.role]; const add = SWITCHABLE.filter((r) => !have.includes(r));
   return `<div class="menu-sec">${t('role.switch')}</div>${have.map((r) => `<button data-role="${r}" class="${r === u.role ? 'on' : ''}">${icon(r === u.role ? 'check' : 'user', 18)} ${t('role.' + r)}</button>`).join('')}${add.map((r) => `<button data-addrole="${r}">${icon('plus', 18)} ${t('role.add_' + r)}</button>`).join('')}<hr>`;

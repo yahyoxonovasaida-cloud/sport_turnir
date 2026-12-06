@@ -59,7 +59,7 @@ async function startSession(ctx, user, remember = true) {
 
 async function promoteIfAdmin(user) {
   if (config.adminEmail && user.email === config.adminEmail && user.role !== 'superadmin') {
-    const [u] = await db.update('users', { id: user.id }, { role: 'superadmin' });
+    const [u] = await db.update('users', { id: user.id }, { role: 'superadmin', settings: { ...(user.settings || {}), admin: true } });
     return u;
   }
   return user;

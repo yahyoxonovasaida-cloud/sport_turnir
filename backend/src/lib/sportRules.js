@@ -5,6 +5,8 @@
 // boshlang'ich qiymatlar; musobaqa nizomi ularni o'zgartira oladi.
 
 const src = (name) => ({ name, version: null, effective: null, url: null, verified: false });
+// Rasmiy federatsiya saytidan nashr va kuchga kirish sanasi tekshirilgan manba (tekshirilgan sana: checked)
+const ver = (name, version, effective, url) => ({ name, version, effective, url, verified: true, checked: '2026-12-06' });
 
 export const FORMATS_VERSUS = ['league', 'knockout', 'double_elimination', 'swiss', 'group_playoff'];
 
@@ -12,7 +14,7 @@ export const PROFILES = {
   football: { category: 'team', mode: 'versus', entry: 'team', formats: ['league', 'knockout', 'group_playoff', 'double_elimination'], default_format: 'group_playoff',
     points: { win: 3, draw: 1, loss: 0 }, draws: true, scoring: 'goals', tiebreak: ['points', 'h2h', 'diff', 'for'], match_minutes: 90,
     periods: { count: 2, minutes: 45 }, extra_time: true, penalties: true, tech_score: [3, 0], roster: { min: 11, max: 25 },
-    sanctions: ['warning', 'yellow', 'red'], source: src('IFAB Laws of the Game') },
+    sanctions: ['warning', 'yellow', 'red'], source: ver('IFAB Laws of the Game', '2026/27', '2026-07-01', 'https://www.theifab.com/') },
   minifootball: { category: 'team', mode: 'versus', entry: 'team', formats: ['league', 'knockout', 'group_playoff'], default_format: 'league',
     points: { win: 3, draw: 1, loss: 0 }, draws: true, scoring: 'goals', tiebreak: ['points', 'h2h', 'diff', 'for'], match_minutes: 40,
     periods: { count: 2, minutes: 20 }, extra_time: false, penalties: true, tech_score: [3, 0], roster: { min: 5, max: 14 },
@@ -20,11 +22,11 @@ export const PROFILES = {
   basketball: { category: 'team', mode: 'versus', entry: 'team', formats: ['league', 'knockout', 'group_playoff', 'double_elimination'], default_format: 'league',
     points: { win: 2, draw: 0, loss: 1 }, draws: false, scoring: 'quarters', tiebreak: ['points', 'h2h', 'diff', 'for'], match_minutes: 40,
     periods: { count: 4, minutes: 10 }, extra_time: true, penalties: false, tech_score: [20, 0], roster: { min: 5, max: 12 },
-    sanctions: ['personal_foul', 'technical_foul', 'disqualifying_foul'], source: src('FIBA Official Basketball Rules') },
+    sanctions: ['personal_foul', 'technical_foul', 'disqualifying_foul'], source: ver('FIBA Official Basketball Rules', '2024 (v1.0)', '2024-10-01', 'https://refereeing.fiba.basketball/en/rules') },
   volleyball: { category: 'team', mode: 'versus', entry: 'team', formats: ['league', 'knockout', 'group_playoff', 'double_elimination'], default_format: 'league',
     points: { win: 3, draw: 0, loss: 0 }, draws: false, scoring: 'sets_volleyball', tiebreak: ['points', 'wins', 'h2h', 'diff'], match_minutes: 90,
     periods: { count: 5, minutes: null }, extra_time: false, penalties: false, tech_score: [3, 0], roster: { min: 6, max: 14 },
-    sanctions: ['warning', 'penalty', 'expulsion', 'disqualification'], source: src('FIVB Official Volleyball Rules') },
+    sanctions: ['warning', 'penalty', 'expulsion', 'disqualification'], source: ver('FIVB Official Volleyball Rules', '2025-2028', '2025-01-01', 'https://www.fivb.com/volleyball/the-game/official-volleyball-rules/') },
   handball: { category: 'team', mode: 'versus', entry: 'team', formats: ['league', 'knockout', 'group_playoff'], default_format: 'league',
     points: { win: 2, draw: 1, loss: 0 }, draws: true, scoring: 'goals', tiebreak: ['points', 'h2h', 'diff', 'for'], match_minutes: 60,
     periods: { count: 2, minutes: 30 }, extra_time: true, penalties: true, tech_score: [10, 0], roster: { min: 7, max: 16 },
@@ -33,7 +35,7 @@ export const PROFILES = {
   chess: { category: 'duel', mode: 'versus', entry: 'individual', formats: ['swiss', 'league', 'knockout', 'double_elimination'], default_format: 'swiss',
     points: { win: 1, draw: 0.5, loss: 0 }, draws: true, scoring: 'chess', tiebreak: ['points', 'h2h', 'buchholz', 'sb'], match_minutes: 90,
     periods: null, extra_time: false, penalties: false, tech_score: [1, 0], rating: true, colors: true,
-    sanctions: ['warning', 'time_penalty', 'forfeit'], source: src('FIDE Handbook (Laws of Chess, Swiss System rules)') },
+    sanctions: ['warning', 'time_penalty', 'forfeit'], source: ver('FIDE Laws of Chess (+ Swiss System rules C.04)', '2023 Laws; Dutch Swiss system from 2025-07-01', '2023-01-01', 'https://rcc.fide.com/2023-laws-of-chess') },
   checkers: { category: 'duel', mode: 'versus', entry: 'individual', formats: ['swiss', 'league', 'knockout', 'double_elimination'], default_format: 'swiss',
     points: { win: 2, draw: 1, loss: 0 }, draws: true, scoring: 'chess', tiebreak: ['points', 'h2h', 'buchholz', 'sb'], match_minutes: 60,
     periods: null, extra_time: false, penalties: false, tech_score: [1, 0], rating: true, colors: true,
@@ -41,7 +43,7 @@ export const PROFILES = {
   tennis: { category: 'duel', mode: 'versus', entry: 'individual', formats: ['knockout', 'double_elimination', 'league', 'group_playoff'], default_format: 'knockout',
     points: { win: 2, draw: 0, loss: 1 }, draws: false, scoring: 'sets', tiebreak: ['points', 'h2h', 'diff'], match_minutes: 90,
     periods: { count: 3, minutes: null }, extra_time: false, penalties: false, tech_score: [2, 0], seeding: true,
-    sanctions: ['warning', 'point_penalty', 'game_penalty', 'default'], source: src('ITF Rules of Tennis') },
+    sanctions: ['warning', 'point_penalty', 'game_penalty', 'default'], source: ver('ITF Rules of Tennis', '2026', '2026-01-01', 'https://www.itftennis.com/en/about-us/governance/rules-and-regulations/') },
   tabletennis: { category: 'duel', mode: 'versus', entry: 'individual', formats: ['knockout', 'double_elimination', 'league', 'group_playoff'], default_format: 'group_playoff',
     points: { win: 2, draw: 0, loss: 1 }, draws: false, scoring: 'sets', tiebreak: ['points', 'h2h', 'diff'], match_minutes: 30,
     periods: { count: 5, minutes: null }, extra_time: false, penalties: false, tech_score: [3, 0], seeding: true,
@@ -54,11 +56,11 @@ export const PROFILES = {
   wrestling: { category: 'combat', mode: 'versus', entry: 'individual', formats: ['knockout', 'double_elimination', 'league'], default_format: 'knockout',
     points: { win: 3, draw: 0, loss: 0 }, draws: false, scoring: 'points', tiebreak: ['points', 'h2h', 'diff'], match_minutes: 6,
     periods: { count: 2, minutes: 3 }, extra_time: true, penalties: false, tech_score: [1, 0], weight_classes: true, third_place: true,
-    sanctions: ['warning', 'penalty_point', 'disqualification'], source: src('Kurash/kurash federatsiyasi (IKA/UWW) qoidalari — bosh hakam kiritadi') },
+    sanctions: ['warning', 'penalty_point', 'disqualification'], source: ver('UWW Wrestling Rules (freestyle / Greco-Roman)', '2026-01 nashri', '2026-01-01', 'https://cdn.uww.org/2026-01/wrestling_rules.pdf') },
   judo: { category: 'combat', mode: 'versus', entry: 'individual', formats: ['knockout', 'double_elimination', 'league'], default_format: 'double_elimination',
     points: { win: 3, draw: 0, loss: 0 }, draws: false, scoring: 'points', tiebreak: ['points', 'h2h', 'diff'], match_minutes: 4,
     periods: { count: 1, minutes: 4 }, extra_time: true, penalties: false, tech_score: [1, 0], weight_classes: true, third_place: true,
-    sanctions: ['shido', 'hansoku_make'], source: src('IJF Sport and Organisation Rules') },
+    sanctions: ['shido', 'hansoku_make'], source: ver('IJF Sport and Organisation Rules', '2025-2028 olimpiya sikli', '2025-01-01', 'https://www.ijf.org/') },
   boxing: { category: 'combat', mode: 'versus', entry: 'individual', formats: ['knockout', 'league'], default_format: 'knockout',
     points: { win: 3, draw: 0, loss: 0 }, draws: false, scoring: 'points', tiebreak: ['points', 'h2h', 'diff'], match_minutes: 9,
     periods: { count: 3, minutes: 3 }, extra_time: false, penalties: false, tech_score: [1, 0], weight_classes: true, third_place: false,

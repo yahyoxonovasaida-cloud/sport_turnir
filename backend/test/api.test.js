@@ -20,7 +20,7 @@ function client() {
     const data = ct.includes('json') ? await res.json() : await res.text();
     return { status: res.status, data };
   };
-  return { get: (p) => call('GET', p), post: (p, b = {}) => call('POST', p, b), patch: (p, b = {}) => call('PATCH', p, b), del: (p) => call('DELETE', p) };
+  return { get: (p) => call('GET', p), post: (p, b = {}) => call('POST', p, b), patch: (p, b = {}) => call('PATCH', p, b), del: (p, b) => call('DELETE', p, b) };
 }
 
 let n = 0;
@@ -414,4 +414,18 @@ test('jamoa: qidirish, taklif, qabul, murabbiy, sardorni saylash, jamoa rasmi', 
   assert.equal(logo.status, 200); assert.equal(logo.data.team.name, 'Burgutlar FK'); assert.match(logo.data.team.logo_url, /^data:image\/png/);
   assert.equal((await creator.c.post(`/teams/${t.id}/captain`, { user_id: creator.user.id })).status, 403); // to'g'ridan-to'g'ri o'tkazish yo'q
   assert.equal((await client().get('/teams')).data.items.find((x) => x.id === t.id).members, 5); // murabbiy hisoblanmaydi
+});
+
+test('Super Admin: rol almashtiradi va qaytadi; foydalanuvchini butunlay o\'chiradi (o\'zini va adminni emas)', async () => {
+  const { db } = await import('../src/db/index.js'); const { hashPassword } = await import('../src/lib/crypto.js');
+  const mkU = (email, role) => db.insert('users', { email, password_hash: hashPassword('Parol1234'), first_name: 'Ism', last_name: 'Fam', role, status: 'active', email_verified: true, lang: 'uz' });
+  const adm = await mkU('sa@test.uz', 'superadmin'); const vic = await mkU('victim@test.uz', 'organizer');
+  const A = client(); assert.equal((await A.post('/auth/login', { email: 'sa@test.uz', password: 'Parol1234' })).status, 200);
+  let r = await A.post('/me/role', { role: 'participant' }); assert.equal(r.data.user.role, 'participant'); assert.equal(r.data.user.is_admin, true);
+  assert.equal((await A.get('/admin/users')).status, 403);
+  r = await A.post('/me/role', { role: 'superadmin' }); assert.equal(r.data.user.role, 'superadmin');
+  assert.equal((await A.del(`/admin/users/${adm.id}/permanent`, { confirm: 'sa@test.uz' })).status, 409);
+  assert.equal((await A.del(`/admin/users/${vic.id}/permanent`, { confirm: 'wrong@x.uz' })).status, 400);
+  assert.equal((await A.del(`/admin/users/${vic.id}/permanent`, { confirm: 'victim@test.uz' })).status, 200);
+  assert.equal(await db.one('users', { id: vic.id }), null);
 });

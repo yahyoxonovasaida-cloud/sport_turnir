@@ -375,3 +375,28 @@ input.score { width: 84px; text-align: center; font-size: 1.4rem; font-weight: 8
 @media (max-width: 900px) { .tip-card { margin: .8rem 1rem 0; } }
 .role-pick i { display: grid; place-items: center; margin-bottom: .2rem; font-style: normal; }
 @media (max-width: 640px) { .tip-card ul { display: none; } .tip-card { padding: .8rem; } }
+
+/* ---- Kirish/ro'yxatdan o'tish oynasi barqaror: tepadan joylashadi, kontent o'zgarganda sakramaydi, uzun bo'lsa sahifa scroll bo'ladi ---- */
+html { scrollbar-gutter: stable; }
+.auth.auth-center { display: flex; justify-content: center; align-items: flex-start; min-height: 100dvh; padding: clamp(.8rem, 6vh, 3.5rem) 1rem calc(1.5rem + env(safe-area-inset-bottom)); }
+.auth.auth-center .auth-form { display: block; width: 100%; padding: 0; }
+.auth.auth-center .auth-box { margin: 0 auto; width: min(480px, 100%); max-height: none; }
+.auth.auth-center .auth-box:has(.otp) { width: min(600px, 100%); }
+#demo-slot { min-height: 168px; }
+.auth.auth-center .auth-box .btn-block { min-height: 46px; }
+.auth.auth-center .orb { display: none; }
+@media (max-width: 520px) { .auth.auth-center { padding: .6rem .6rem calc(1rem + env(safe-area-inset-bottom)); } #demo-slot { min-height: 0; } }
+@media (max-height: 640px) { .auth.auth-center { padding-top: .6rem; } .auth-logo { margin: 0 0 .4rem; } }
+
+/* Qoidalar va qur'a */
+.rules-list{margin:.4rem 0 0 1.1rem;padding:0;display:grid;gap:.3rem}
+.draw-rounds{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.8rem}
+.draw-round h5{margin:0 0 .4rem}
+.draw-pair{display:grid;grid-template-columns:1fr auto 1fr;gap:.5rem;align-items:center;padding:.35rem .5rem;border:1px solid var(--line,#e5e7eb);border-radius:8px;margin-bottom:.3rem;font-size:.9rem}
+.draw-pair span:last-child{text-align:right}
+.tbl.cross td,.tbl.cross th{text-align:center;white-space:nowrap;font-size:.85rem}
+.tbl.cross th.l{text-align:left}.tbl.cross td.x{background:rgba(127,127,127,.12)}
+
+/* Yuqori menyu: matn bo'linib ketmasin */
+.nav a,.nav-links a,.topnav a,header nav a{white-space:nowrap}
+.pub-nav nav a{white-space:nowrap}.pub-nav .panel{min-width:0}.pub-nav nav{min-width:0;flex-wrap:nowrap}@media(max-width:1280px){.pub-nav nav a{padding-left:.55rem;padding-right:.55rem;font-size:.92rem}}

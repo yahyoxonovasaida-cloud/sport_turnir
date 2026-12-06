@@ -277,9 +277,9 @@ test('Guruhlarga ajratish: zmeyasimon, kuchlilar turli guruhda', () => {
 });
 
 // ---------- Sport profillari ----------
-test('Sport profillari: har bir sport o\'z rejimi va manbasi bilan; versiya tasdiqlanmagan deb belgilanadi', () => {
+test('Sport profillari: har bir sport o\'z rejimi va manbasi bilan; tasdiqlangan manbada versiya/sana/url majburiy', () => {
   for (const [code, p] of Object.entries(PROFILES)) {
-    assert.ok(p.source?.name, code); assert.equal(p.source.verified, false, code); assert.ok(p.formats.length, code);
+    assert.ok(p.source?.name, code); if (p.source.verified) { assert.ok(p.source.version && p.source.effective && p.source.url, code); } assert.ok(p.formats.length, code);
     assert.ok(p.formats.includes(p.default_format), code);
   }
   assert.equal(PROFILES.chess.default_format, 'swiss');

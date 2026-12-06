@@ -210,6 +210,12 @@ export async function loadDemo(ctx = null) {
   if (ctx) await audit(ctx, 'admin.demo_load', 'system', null, { after: { users: creds.length, ...report } });
   return { ok: true, password: DEMO_PASSWORD, credentials: creds, report, warnings };
 }
+route('GET', '/admin/demo/status', ...admin, async () => {
+  const users = (await db.select('users', { where: { deleted_at: null } })).filter((u) => u.email.endsWith(DEMO_DOMAIN));
+  const ids = new Set(users.map((u) => u.id));
+  const comps = (await db.select('competitions', { where: { deleted_at: null } })).filter((c) => ids.has(c.organizer_id));
+  return { loaded: users.length > 0, users: users.length, competitions: comps.length };
+});
 route('POST', '/admin/demo/load', ...admin, (ctx) => loadDemo(ctx));
 
 // Server birinchi marta ishga tushganda demo ma'lumotlar o'zi paydo bo'ladi (Super Admin qo'lda yuklashi shart emas).
