@@ -113,7 +113,7 @@ function wireShell() {
     const q = input.value.trim(); if (q.length < 2) return res.classList.add('hide');
     const d = await get('/search?q=' + encodeURIComponent(q), { silent: true }).catch(() => null); if (!d) return;
     const sec = (title, items, fn) => items.length ? `<h5>${t(title)}</h5>${items.map(fn).join('')}` : '';
-    const html = sec('search.competitions', d.competitions, (c) => `<a href="/competitions/${c.id}" data-link>${esc(c.sport?.icon || '🏅')} ${esc(c.title)} <span class="muted small">· ${esc(fmtDate(c.start_date))}</span></a>`)
+    const html = sec('search.competitions', d.competitions, (c) => `<a href="/competitions/${c.id}" data-link>${esc(c.title)} <span class="muted small">· ${esc(fmtDate(c.start_date))}</span></a>`)
       + sec('search.teams', d.teams, (x) => `<a href="/teams" data-link>👥 ${esc(x.name)}</a>`)
       + sec('search.venues', d.venues, (v) => `<a href="/venues" data-link>📍 ${esc(v.name)}</a>`)
       + sec('search.athletes', d.athletes, (a) => `<a href="/rankings" data-link>🏃 ${esc(a.name)}</a>`);

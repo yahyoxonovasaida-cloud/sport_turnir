@@ -5,6 +5,7 @@ import { hashPassword, verifyPassword, hmac, randomOtp, signJwt, safeEqual } fro
 import { EMAIL_RE, normEmail, str, oneOf, passwordIssue, publicUser, limit, normalizePhone } from '../lib/util.js';
 import { sendMail, otpEmail } from '../lib/mailer.js';
 import { verifyGoogleIdToken } from '../lib/google.js';
+import { DEMO_DOMAIN } from './demo.js';
 import { authn, optionalAuth, COOKIE, SELF_REGISTER_ROLES, audit, notify } from './common.js';
 
 const LANGS = ['uz', 'ru', 'en'];
@@ -139,6 +140,26 @@ route('POST', '/auth/login', limit('login', 20, 600000), async (ctx) => {
   const user = await promoteIfAdmin(u);
   await startSession(ctx, user, ctx.body.remember !== false);
   return { user: publicUser(user) };
+});
+
+// Demo hisoblar (faqat Super Admin demo ma'lumotlarni yuklagan bo'lsa mavjud): login sahifasida bir bosishda kirish uchun
+const DEMO_KEYS = ['organizer', 'boshhakam', 'hakam', 'moderator', 'ishtirokchi1'];
+route('GET', '/auth/demo-accounts', async () => {
+  const items = [];
+  for (const key of DEMO_KEYS) {
+    const u = await db.one('users', { email: `demo.${key}${DEMO_DOMAIN}` });
+    if (u && !u.deleted_at && u.status === 'active') items.push({ key, role: u.role, name: `${u.first_name} ${u.last_name}` });
+  }
+  return { items };
+});
+
+route('POST', '/auth/demo-login', limit('demo', 60, 600000), async (ctx) => {
+  const key = String(ctx.body.key || '');
+  if (!DEMO_KEYS.includes(key)) throw bad('invalid_credentials');
+  const u = await db.one('users', { email: `demo.${key}${DEMO_DOMAIN}` });
+  if (!u || u.deleted_at || u.status !== 'active') throw bad('invalid_credentials');
+  await startSession(ctx, u, true);
+  return { user: publicUser(u) };
 });
 
 route('POST', '/auth/logout', optionalAuth, async (ctx) => {

@@ -14,7 +14,8 @@ import * as par from './views/participant.js';
 import * as ref from './views/referee.js';
 import * as chf from './views/chief.js';
 import { initPhones } from './phone.js';
-initPhones();
+import { initDates } from './dates.js';
+initPhones(); initDates();
 import * as org from './views/organizer.js';
 import * as adm from './views/admin.js';
 

@@ -130,7 +130,10 @@ route('GET', '/me/teams', authn, async (ctx) => {
 });
 
 route('GET', '/teams', async () => {
-  const teams = await db.select('teams', { order: ['created_at', 'desc'], limit: 100 });
+  const all = await db.select('teams', { order: ['created_at', 'desc'], limit: 200 });
+  const owners = all.length ? await db.select('users', { where: { id: { in: [...new Set(all.map((t) => t.owner_id))] } } }) : [];
+  const gone = new Set(owners.filter((u) => u.deleted_at).map((u) => u.id));
+  const teams = all.filter((t) => !gone.has(t.owner_id)).slice(0, 100);
   const sports = await getSports();
   const counts = new Map();
   const members = teams.length ? await db.select('team_members', { where: { team_id: { in: teams.map((t) => t.id) }, status: 'active' } }) : [];

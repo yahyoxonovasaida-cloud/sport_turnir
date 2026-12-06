@@ -327,3 +327,14 @@ input.score { width: 84px; text-align: center; font-size: 1.4rem; font-weight: 8
 .hero.hero-bg::before { display: none; }
 .hero.hero-bg .wrap { grid-template-columns: minmax(0, 640px); padding-top: 3.6rem; padding-bottom: 5.2rem; }
 @media (max-width: 900px) { .hero.hero-bg { background: linear-gradient(180deg, rgba(5,46,37,.55), #052e25 78%), url('/img/hero-trophy.jpg') 62% top / cover no-repeat, #052e25; min-height: 0; } }
+
+.demo-grid { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; } .demo-grid .btn { border: 1.5px dashed var(--green-d); color: var(--green-d); }
+
+.sico { display: inline-block; object-fit: contain; vertical-align: middle; } .sico-gen { display: inline-grid; place-items: center; border-radius: 50%; background: var(--green-l); color: var(--green-d); }
+.comp-card .banner .sport { font-size: 0; } .comp-card .banner .sport .sico { filter: none; }
+.quick span, .stats .stat .ic, .sports-strip a span { display: grid; place-items: center; } .quick span { width: 44px; height: 44px; border-radius: 12px; background: var(--green-l); color: var(--green-d); flex: none; }
+.sports-strip a span { height: 44px; }
+.dt-wrap { position: relative; display: flex; gap: .4rem; align-items: center; } .dt-wrap .dt-text { flex: 1 1 auto; min-width: 0; } .dt-wrap .dt-time { flex: 0 0 5.2rem; width: 5.2rem; text-align: center; }
+.dt-btn { flex: none; width: 44px; height: 44px; border: 1.5px solid var(--border); background: #fff; border-radius: 12px; color: var(--green-d); display: grid; place-items: center; cursor: pointer; } .dt-btn:hover { background: var(--green-l); }
+.dt-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.dt-wrap .bad { border-color: var(--red); }

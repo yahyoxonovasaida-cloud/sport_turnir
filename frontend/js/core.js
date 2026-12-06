@@ -59,6 +59,7 @@ const P = {
   edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/>', trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>', download: '<path d="M12 3v12M7 11l5 5 5-5M4 21h16"/>', lock: '<rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V8a4 4 0 118 0v3"/>',
   phone: '<rect x="7" y="2" width="10" height="20" rx="3"/><path d="M11 18h2"/>', money: '<rect x="2" y="6" width="20" height="12" rx="3"/><circle cx="12" cy="12" r="2.5"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', chev: '<path d="M9 5l7 7-7 7"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', alert: '<path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18h.01"/>', refresh: '<path d="M20 11a8 8 0 10-2.3 6M20 4v7h-7"/>', fingerprint: '<path d="M6 11a6 6 0 0112 0v3M9 20c0-2 .5-3 .5-5a2.5 2.5 0 015 0c0 3-.5 4.5-1.5 6M12 11v4M3 13c0-1 .1-2 .5-3M21 13c0 2-.3 3.5-1 5"/>',
+  book: '<path d="M2 4h7a3 3 0 013 3v13a2 2 0 00-2-2H2V4zM22 4h-7a3 3 0 00-3 3v13a2 2 0 012-2h8V4z"/>',
   send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>', play: '<path d="M7 4l13 8-13 8V4z"/>', star: '<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.3l1-6.2L3 9.7l6.2-.9L12 3z"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 012-2h10"/>',
 };
 export function icon(name, size = 20, cls = '') {

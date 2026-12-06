@@ -30,18 +30,31 @@ async function admin() {
   return c;
 }
 
-test('demo: faqat superadmin yuklaydi, parollar bir marta qaytadi, tozalash yumshoq o\'chiradi', async () => {
+test('demo: yuklash, ma\'lumotlar, demo-login va tozalash', async () => {
   const anon = client();
   assert.equal((await anon.post('/admin/demo/load')).status, 401);
+  assert.equal((await anon.get('/auth/demo-accounts')).data.items.length, 0);
   const a = await admin();
   const r = await a.post('/admin/demo/load');
-  assert.equal(r.status, 200);
-  assert.equal(r.data.credentials.length, 12);
-  assert.ok(r.data.credentials.every((c) => c.password.length >= 12));
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  console.log('demo report', JSON.stringify(r.data.report), r.data.warnings);
+  assert.deepEqual(r.data.warnings, []);
+  assert.ok(r.data.credentials.length >= 30);
   assert.equal((await a.post('/admin/demo/load')).status, 409);
-  const org = r.data.credentials.find((c) => c.role === 'organizer');
-  const o = client(); assert.equal((await o.post('/auth/login', { email: org.email, password: org.password })).status, 200);
-  assert.equal((await o.get('/organizer/competitions')).data.items.length, 3);
+  const org = r.data.credentials.find((c) => c.key === 'organizer');
+  const o = client(); assert.equal((await o.post('/auth/login', { email: org.email, password: r.data.password })).status, 200);
+  assert.ok((await o.get('/organizer/competitions')).data.items.length >= 6);
+  const rk = (await anon.get('/rankings')).data.items; assert.ok(rk.length >= 10, 'rankings ' + rk.length);
+  assert.ok((await anon.get('/teams')).data.items.length >= 12);
+  assert.ok((await anon.get('/venues')).data.items.length >= 6);
+  assert.ok((await anon.get('/results/recent')).data.items.length >= 5);
+  // bir bosishda kirish
+  const acc = (await anon.get('/auth/demo-accounts')).data.items; assert.equal(acc.length, 5);
+  const d = client(); assert.equal((await d.post('/auth/demo-login', { key: 'hakam' })).status, 200);
+  assert.equal((await d.get('/auth/me')).data.user.role, 'referee');
+  assert.equal((await client().post('/auth/demo-login', { key: 'superadmin' })).status, 400);
   assert.equal((await a.post('/admin/demo/clear')).status, 200);
-  assert.equal((await client().post('/auth/login', { email: org.email, password: org.password })).status, 400);
+  assert.equal((await anon.get('/auth/demo-accounts')).data.items.length, 0);
+  assert.equal((await client().post('/auth/login', { email: org.email, password: r.data.password })).status, 400);
+  assert.equal((await anon.get('/teams')).data.items.length, 0);
 });

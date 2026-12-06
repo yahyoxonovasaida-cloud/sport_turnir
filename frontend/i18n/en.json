@@ -1138,9 +1138,9 @@
  "demo.sub": "Creates sample accounts for every role and sample competitions (real data is untouched).",
  "demo.load": "Load demo",
  "demo.clear": "Clear demo",
- "demo.confirm": "12 demo accounts and 3 demo competitions will be created. Continue?",
+ "demo.confirm": "Demo data will be created: ~30 accounts, 8 venues, 14 teams, 10 competitions and played matches. Continue?",
  "demo.done": "Demo accounts are ready",
- "demo.note": "Passwords are shown only now — save them. Use these accounts to see each role's cabinet.",
+ "demo.note": "All demo accounts share the password {pw}. One-click “Demo sign in” buttons also appear on the login page.",
  "demo.clear_confirm": "All demo accounts will be blocked and demo competitions removed. Continue?",
  "demo.cleared": "Demo cleared ({n} accounts)",
  "err.demo_exists": "Demo data is already loaded. Click “Clear demo” first.",
@@ -1149,5 +1149,11 @@
  "home.standings": "Standings",
  "home.venues": "Venues",
  "home.on_map": "View on map",
- "home.no_venues": "No venues yet"
+ "home.no_venues": "No venues yet",
+ "demo.login": "Demo sign in",
+ "demo.login_hint": "For testing: pick a role — no password needed.",
+ "demo.pw": "Password",
+ "date.ph": "dd.mm.yyyy",
+ "time.ph": "hh:mm",
+ "date.pick": "Calendar"
 }

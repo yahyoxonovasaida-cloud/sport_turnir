@@ -116,8 +116,14 @@ export function loginView() {
       ${pwField('password', t('auth.password'))}
       <div class="flex between" style="margin-bottom:1rem"><label class="check"><input type="checkbox" name="remember" checked> ${t('auth.remember')}</label><a href="/forgot" data-link class="small">${t('auth.forgot')}</a></div>
       <button class="btn btn-primary btn-block" type="submit">${t('auth.login')}</button></form>
+    <div id="demo-slot"></div>
     <p class="center muted" style="margin-top:1.2rem">${t('auth.no_account')} <a href="/register" data-link><b>${t('auth.register')}</b></a></p>`);
   wireEyes();
+  get('/auth/demo-accounts', { silent: true }).then((r) => {
+    if (!r.items?.length || !$('#demo-slot')) return;
+    $('#demo-slot').innerHTML = `<div class="divider">${t('demo.login')}</div><div class="demo-grid">${r.items.map((a) => `<button type="button" class="btn btn-ghost btn-sm" data-demo="${a.key}">${t('role.' + a.role)}</button>`).join('')}</div><p class="muted small center" style="margin-top:.5rem">${t('demo.login_hint')}</p>`;
+    $$('[data-demo]').forEach((b) => b.onclick = async () => { busy(b, true); try { afterLogin((await post('/auth/demo-login', { key: b.dataset.demo }, { silent: true })).user); } catch (err) { busy(b, false); toast(err.text, 'err'); } });
+  }).catch(() => {});
   const form = $('#f'); let mode = 'email';
   $$('.tabs button').forEach((b) => b.onclick = () => { mode = b.dataset.m; $$('.tabs button').forEach((x) => x.classList.toggle('on', x === b)); $('#f-email').classList.toggle('hide', mode !== 'email'); $('#f-phone').classList.toggle('hide', mode !== 'phone'); });
   form.onsubmit = async (e) => {

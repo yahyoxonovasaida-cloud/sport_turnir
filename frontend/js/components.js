@@ -6,11 +6,17 @@ const GRADS = ['linear-gradient(135deg,#0b1f3a,#1b4f8f)', 'linear-gradient(135de
 export const gradFor = (id = '') => GRADS[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % GRADS.length];
 
 export const SPORT_IMG = { football: 'sport-football.jpg', minifootball: 'sport-football.jpg', volleyball: 'sport-volleyball.jpg', wrestling: 'sport-wrestling.jpg', chess: 'sport-chess.jpg', basketball: 'sport-basketball.jpg', tennis: 'sport-tennis.jpg', boxing: 'sport-boxing.jpg', athletics: 'sport-running.jpg', running: 'sport-running.jpg' };
+const ICO_FILE = { football: 'football', minifootball: 'football', futsal: 'football', volleyball: 'volleyball', basketball: 'basketball', chess: 'chess', wrestling: 'wrestling', tennis: 'tennis', boxing: 'boxing', athletics: 'athletics', running: 'athletics' };
+// Sport ikonkasi: mockupdagi rasmiy ikonkalar; boshqa sport turlari uchun yagona SVG belgi (emoji ishlatilmaydi)
+export function sportIco(s, px = 28) {
+  const f = ICO_FILE[s?.code || s];
+  return f ? `<img class="sico" src="/img/ico/${f}.png" width="${px}" height="${px}" alt="" loading="lazy">` : `<span class="sico sico-gen" style="width:${px}px;height:${px}px">${icon('trophy', Math.round(px * .58))}</span>`;
+}
 export function compCard(c) {
   const cap = c.max_entrants || 0; const pct = cap ? Math.min(100, Math.round(((c.entrants || 0) / cap) * 100)) : 0;
   const bg = !c.banner_url && SPORT_IMG[c.sport?.code] ? `background-image:linear-gradient(0deg,rgba(0,0,0,.4),transparent),url('/img/${SPORT_IMG[c.sport.code]}');background-size:cover;background-position:center` : c.banner_url ? `background-image:linear-gradient(0deg,rgba(0,0,0,.45),transparent),url('${esc(c.banner_url)}')` : `background:${gradFor(c.id)}`;
   return `<a class="comp-card" href="/competitions/${c.id}" data-link>
-    <div class="banner" style="${bg}"><span class="sport" aria-hidden="true">${esc(c.sport?.icon || '🏅')}</span>${badge(c.status)}</div>
+    <div class="banner" style="${bg}"><span class="sport" aria-hidden="true">${sportIco(c.sport, 30)}</span>${badge(c.status)}</div>
     <div class="body"><h3>${esc(c.title)}</h3>
       <div class="meta"><span>${icon('trophy', 14)} ${esc(sportName(c.sport))}</span><span>${icon('calendar', 14)} ${fmtDate(c.start_date, { day: '2-digit', month: 'short' })}${c.end_date && c.end_date !== c.start_date ? ' – ' + fmtDate(c.end_date, { day: '2-digit', month: 'short' }) : ''}</span>
       <span>${icon('map', 14)} ${esc(c.region || c.venue_text || '—')}</span></div>
